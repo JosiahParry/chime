@@ -25,7 +25,6 @@ reference:
     contents:
       - view
       - show
-      - each
       - prevent_default
       - render_html
   - title: Loading and errors

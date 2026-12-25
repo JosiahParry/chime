@@ -132,7 +132,27 @@
 
   const morphChildren = (parent, before, end, fresh) => {
     let old = before ? nextSibling(before) : firstChild(parent);
-    for (const node of [...fresh]) {
+    const nodes = [...fresh];
+    // An element with an id keeps its place in the page's state when it moves.
+    const wanted = new Set(nodes.map(identity));
+    const named = new Map();
+    for (let node = old; node && node !== end; node = nextSibling(node)) {
+      if (identity(node)) named.set(identity(node), node);
+    }
+    for (const node of nodes) {
+      while (old && old !== end && identity(old) && !wanted.has(identity(old))) {
+        const next = nextSibling(old);
+        remove(old);
+        old = next;
+      }
+      const own = named.get(identity(node));
+      if (own && parentNode(own) === parent && matches(own, node)) {
+        named.delete(identity(node));
+        if (own === old) old = nextSibling(old);
+        else insertBefore(parent, own, old);
+        morph(own, node);
+        continue;
+      }
       let match = old;
       // Look ahead, so one removed element does not rebuild its siblings.
       for (let i = 0; match && match !== end && !matches(match, node); i++) {
@@ -238,55 +258,6 @@
     }
   };
 
-  const patchList = (id, order, added) => {
-    const start = starts.get(id);
-    const end = endOf(id);
-    if (!end) return;
-    const parent = parentNode(start);
-    const fresh = new Map(added);
-    const keep = new Set(order);
-
-    for (let node = nextSibling(start); node !== end; ) {
-      const row = commentId(node);
-      const rowEnd = endOf(row);
-      const next = nextSibling(rowEnd);
-      if (!keep.has(row)) {
-        between(node, rowEnd).forEach(remove);
-        remove(node);
-        removeChild(parentNode(rowEnd), rowEnd);
-      }
-      node = next;
-    }
-    let cursor = nextSibling(start);
-    order.forEach((row, i) => {
-      if (fresh.has(row)) {
-        const content = parse(fresh.get(row), parent);
-        const nodes = [...content.childNodes];
-        insertBefore(parent, content, cursor);
-        nodes.forEach(add);
-        return;
-      }
-      const first = starts.get(row);
-      const last = endOf(row);
-      if (first === cursor) {
-        cursor = nextSibling(last);
-        return;
-      }
-      // When the next row is already in place, the one at the cursor moved away.
-      const blocker = commentId(cursor);
-      const blockerEnd = endOf(blocker);
-      if (blockerEnd && nextSibling(blockerEnd) === first) {
-        const moved = [cursor, ...between(cursor, blockerEnd), blockerEnd];
-        cursor = nextSibling(last);
-        moved.forEach((node) => insertBefore(parent, node, end));
-        if (cursor === end) cursor = moved[0];
-        return;
-      }
-      [first, ...between(first, last), last].forEach((node) => insertBefore(parent, node, cursor));
-    });
-    selectAround(parent);
-  };
-
   // Exchange the visible part of a boundary with the one in its <template>.
   const swap = (id, part) => {
     const template = hidden.get(id);
@@ -340,7 +311,6 @@
       const element = elements.get(id);
       if (element) setProperty(element, name, value);
     },
-    l: patchList,
     w: swap,
     d: loadHead,
   };

@@ -67,7 +67,7 @@ page <- function() {
 - A signal, a memo, a resource, or a function without arguments stays what it is.
 - Anything else becomes a function that returns it.
 - Call it in the first lines of the component, for each argument the component reads itself.
-  An argument that goes straight into a tag, `show()`, or `each()` does not need it.
+  An argument that goes straight into a tag, or `show()` does not need it.
 - After that line the argument is always a function.
   An author who forgets to call it gets an error with every caller, and not only with the first one who passes a signal.
 - `check` is a function that raises an error or returns `FALSE`.
@@ -193,13 +193,13 @@ badge <- function(..., variant = "default") {
 | --- | ---: |
 | `as_reactive(x)` with a plain value | 0.7 µs |
 | `as_reactive(x, check_string)` | 5 µs |
-| 1000 rows in `each()`, badge with a plain class | 140 ms |
-| 1000 rows, badge with `as_reactive()`, a check and `class = \() ...` | 215 ms |
+| 1000 rows, badge with a plain class | 74 ms |
+| 1000 rows, badge with `as_reactive()`, a check and `class = \() ...` | 145 ms |
 
 `as_reactive()` adds no signals, memos, or effects, for any argument.
 The difference in the last row is mostly the effect that keeps `class` current, 0.04 ms per row.
 It exists for a plain value too, because chime cannot know what the function will read.
-A row of `each()` receives a plain item, so a component made for rows can leave `as_reactive()` out.
+A row in `lapply()` receives a plain item, so a component made for rows can leave `as_reactive()` out.
 
 A function runs once for every slot that reads it.
 An author with several slots can write `rows <- memo(as_reactive(rows))`.

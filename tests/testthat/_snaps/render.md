@@ -35,15 +35,6 @@
       Error in `render_raw()`:
       ! A `<script>` element cannot contain a slot.
 
-# each() accepts data frames and vectors, and rejects repeated keys
-
-    Code
-      render_html(each(function() c("a", "a"), function(x) x, key = function(x) x))
-    Condition
-      Error in `item_keys()`:
-      ! Every item needs its own key.
-      x The key "a" appears more than once.
-
 # without a boundary the browser does not see the message
 
     Code
@@ -57,33 +48,4 @@
       Error:
       ! `onclick` cannot be a function.
       i Name an event handler `on_click`.
-
-# each() rejects keys that are empty or missing
-
-    Code
-      render_html(each("", identity, key = identity))
-    Condition
-      Error in `as_key()`:
-      ! Every item needs its own key.
-      x `key` returned `""`.
-    Code
-      render_html(each(1, identity, key = function(x) NULL))
-    Condition
-      Error in `as_key()`:
-      ! Every item needs its own key.
-      x `key` returned NULL.
-    Code
-      render_html(each(NA, identity, key = identity))
-    Condition
-      Error in `as_key()`:
-      ! Every item needs its own key.
-      x `key` returned `NA`.
-
-# each() accepts a list that never changes
-
-    Code
-      each(new.env(), identity)
-    Condition
-      Error in `each()`:
-      ! `items` must be a function, a list, a vector, or a data frame, not an environment.
 

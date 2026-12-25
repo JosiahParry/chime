@@ -18,8 +18,8 @@
 | Components | Functions that run once | Only slots run again. A component needs no memoisation, so `memo()` has no component variant. |
 | Markup | htmltools tags, written by chime's own renderer | Users know the tags, and existing packages such as basecoat work. The renderer is three times faster than htmltools and knows about slots. |
 | Slots | Comments around the content | A slot can contain text, table rows, or nothing without an extra element. |
-| Patches | HTML for slots, single attributes, single properties, list moves | The browser morphs new HTML into the old elements, which keeps focus and input. |
-| Rows in `each()` | `row` receives a plain value | Leptos passes a value too. chime renders one row again when its item changes. |
+| Patches | HTML for slots, single attributes, single properties | The browser morphs new HTML into the old elements, which keeps focus and input. |
+| Lists | `lapply()` in a slot | Plain R. A change builds every row again, and the browser keeps the elements that match. |
 | Waiting | Reading an unloaded resource stops the slot | No `NULL` checks in components. The condition is not an error, so `try()` does not catch it. |
 | `await()` helper | Left out | `suspense(\() f(x()))` is as short, and coro exports the name. |
 | Values never echoed | A binding skips the value the browser sent | The cursor stays in place while someone types. |

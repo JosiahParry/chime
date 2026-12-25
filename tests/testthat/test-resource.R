@@ -283,7 +283,7 @@ test_that("dispose() frees what a resource and an action captured", {
 test_that("a page forgets the boundaries of removed rows", {
   items <- signal(1:3)
   t <- new_test_page(\() {
-    each(items, \(i) suspense(\() i, "wait"), key = identity)
+    \() lapply(items(), \(i) suspense(\() i, "wait"))
   })
   for (i in 1:10) {
     set(items, i + 0:2)

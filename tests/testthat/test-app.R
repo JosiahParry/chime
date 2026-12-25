@@ -425,6 +425,26 @@ test_that("on_request() guards a page and its socket", {
   expect_true(run_until(\() !is.null(the$pages[[token]]$socket)))
 })
 
+test_that("reload_pages() tells every tab of a user", {
+  skip_if_no_client()
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::provide(user = "ann") |>
+      route_app("/", \(user) user)
+  )
+  tokens <- vapply(1:4, \(i) page_token(fetch(url)$text), "")
+  test <- environment()
+  clients <- lapply(tokens, \(token) open_client(url, token, env = test))
+  expect_true(run_until(\() {
+    all(vapply(tokens, \(token) !is.null(the$pages[[token]]$socket), NA))
+  }))
+  expect_identical(reload_pages(\(user) user == "ann"), 4L)
+  expect_true(run_until(\() all(vapply(clients, \(x) x$closed, NA))))
+  for (client in clients) {
+    expect_identical(client$messages, list("{\"gone\":true}"))
+  }
+})
+
 test_that("reload_pages() closes the pages it matches", {
   skip_if_no_client()
   clicks <- character()

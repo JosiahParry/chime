@@ -74,7 +74,7 @@ board <- function(user) {
 
   view(
     user_menu(),
-    tags$ul(each(notices, \(notice) tags$li(notice))),
+    tags$ul(\() lapply(notices(), tags$li)),
     tags$form(
       on_submit = post,
       tags$input(`aria-label` = "Notice", bind_value = draft),

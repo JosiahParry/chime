@@ -130,62 +130,6 @@ test_that("show() ignores changes that keep the condition", {
   expect_identical(built, 1)
 })
 
-test_that("each() leaves unchanged rows alone", {
-  items <- signal(list(list(id = 1, x = "a"), list(id = 2, x = "b")))
-  calls <- character()
-  t <- new_test_page(\() {
-    tags$ul(each(
-      items,
-      \(item) {
-        calls <<- c(calls, item$x)
-        tags$li(item$x)
-      },
-      key = \(item) item$id
-    ))
-  })
-  calls <- character()
-
-  set(
-    items,
-    list(list(id = 2, x = "b"), list(id = 1, x = "A"), list(id = 3, x = "c"))
-  )
-  expect_setequal(calls, c("A", "c"))
-  ops <- t$patches()
-  names(ops) <- vapply(ops, `[[`, "", 1)
-  expect_identical(ops$h[[3]], "<li>A</li>")
-  expect_identical(unlist(ops$l[[3]]), c("1.2", "1.1", "1.3"))
-  expect_identical(ops$l[[4]][[1]][[1]], "1.3")
-
-  set(items, list())
-  expect_identical(t$patches(), list(list("l", "1", list(), list())))
-})
-
-test_that("each() accepts data frames and vectors, and rejects repeated keys", {
-  df <- data.frame(id = 1:2, name = c("x", "y"))
-  html <- render_html(each(\() df, \(row) tags$i(row$name)))
-  expect_identical(as.character(html), "<i>x</i><i>y</i>")
-  expect_identical(as.character(render_html(each(\() 1:3, \(x) x))), "123")
-  expect_snapshot(
-    error = TRUE,
-    render_html(each(\() c("a", "a"), \(x) x, key = \(x) x))
-  )
-})
-
-test_that("a removed row disposes of its effects", {
-  items <- signal(1:2)
-  closed <- 0
-  t <- new_test_page(\() {
-    each(items, key = identity, \(x) {
-      on_cleanup(\() closed <<- closed + 1)
-      x
-    })
-  })
-  set(items, 2L)
-  expect_identical(closed, 1)
-  close_page(t$page)
-  expect_identical(closed, 2)
-})
-
 test_that("an error boundary shows the error and tries again", {
   broken <- signal(TRUE)
   t <- new_test_page(\() {
@@ -246,16 +190,16 @@ test_that("the script URL check ignores the case of the attribute", {
 
 test_that("a slot cannot put a row directly in a table", {
   log <- local_log()
-  row <- \(x) tags$tr(tags$td(x))
-  new_test_page(\() tags$table(each(1:2, row)))
+  rows <- \() lapply(1:2, \(x) tags$tr(tags$td(x)))
+  new_test_page(\() tags$table(rows))
   expect_match(log$text, "cannot put a <tr>", fixed = TRUE)
   log$text <- character()
   # The parser already opened a <tbody> for the first row.
-  t <- new_test_page(\() tags$table(tags$tr(), each(1:2, row)))
+  t <- new_test_page(\() tags$table(tags$tr(), rows))
   expect_match(t$body, "<td>2</td>")
-  new_test_page(\() tags$table(tags$tbody(each(1:2, row))))
+  new_test_page(\() tags$table(tags$tbody(rows)))
   expect_length(log$text, 0)
-  expect_match(render_html(tags$table(each(1:2, row))), "<td>2</td>")
+  expect_match(render_html(tags$table(rows)), "<td>2</td>")
 })
 
 test_that("tags for the head reach an open page once", {
@@ -271,44 +215,6 @@ test_that("tags for the head reach an open page once", {
   }
   expect_identical(t$patches(), list(list("d", "<style>b{}</style>")))
   expect_length(t$page$head, 1)
-})
-
-test_that("each() rejects keys that are empty or missing", {
-  expect_snapshot(error = TRUE, {
-    render_html(each("", identity, key = identity))
-    render_html(each(1, identity, key = \(x) NULL))
-    render_html(each(NA, identity, key = identity))
-  })
-})
-
-test_that("each() accepts a list that never changes", {
-  html <- render_html(each(list("a", "b"), \(x) tags$i(x)))
-  expect_identical(as.character(html), "<i>a</i><i>b</i>")
-  expect_snapshot(error = TRUE, each(new.env(), identity))
-})
-
-test_that("a failing each() shows the error, then recovers", {
-  log <- local_log()
-  items <- signal(1:2)
-  t <- new_test_page(\() {
-    each(\() if (is.null(items())) stop("bad") else items(), \(x) x)
-  })
-  set(items, NULL)
-  ops <- t$patches()
-  expect_length(ops, 1)
-  expect_match(ops[[1]][[3]], "Something went wrong")
-
-  set(items, 7L)
-  expect_identical(
-    t$patches(),
-    list(list("h", "1", "<!--c:1.3-->7<!--/c:1.3-->"))
-  )
-  set(items, 7:8)
-  expect_identical(t$patches()[[1]][[1]], "l")
-
-  t <- new_test_page(\() each(\() stop("bad"), identity))
-  expect_identical(log$text, c("bad", "bad"))
-  expect_match(t$body, "Something went wrong")
 })
 
 test_that("large and small numbers stay readable", {

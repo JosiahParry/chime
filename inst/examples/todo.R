@@ -1,4 +1,4 @@
-# A todo list. each() renders a row only when its item changes.
+# A todo list.
 #
 #   source(system.file("examples", "todo.R", package = "chime"))
 
@@ -89,11 +89,7 @@ todo_app <- function() {
       `aria-label` = "Filter",
       lapply(c("all", "open", "done"), \(x) tags$option(value = x, x))
     ),
-    tags$ul(each(
-      visible,
-      \(todo) todo_row(todo, toggle, remove),
-      key = \(todo) todo$id
-    )),
+    tags$ul(\() lapply(visible(), todo_row, toggle, remove)),
     tags$p(n_open, " open")
   )
 }

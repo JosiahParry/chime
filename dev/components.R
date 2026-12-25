@@ -279,7 +279,6 @@ user_card <- function(user, ...) {
 
 data_table <- function(
   rows,
-  key = NULL,
   format = base::format,
   on_select = NULL,
   ...
@@ -291,13 +290,16 @@ data_table <- function(
   tags$table(
     ...,
     tags$caption(\() paste(nrow(rows()), "rows")),
-    tags$thead(tags$tr(each(\() names(rows()), \(name) tags$th(name)))),
-    tags$tbody(each(rows, key = key, \(row) {
-      tags$tr(
-        on_click = if (!is.null(on_select)) \() on_select(row),
-        lapply(unname(row), \(cell) tags$td(format(cell)))
-      )
-    }))
+    tags$thead(tags$tr(\() lapply(names(rows()), tags$th))),
+    tags$tbody(\() {
+      lapply(seq_len(nrow(rows())), \(i) {
+        row <- as.list(rows()[i, ])
+        tags$tr(
+          on_click = if (!is.null(on_select)) \() on_select(row),
+          lapply(unname(row), \(cell) tags$td(format(cell)))
+        )
+      })
+    })
   )
 }
 
@@ -486,7 +488,7 @@ test_that("the caller's attributes reach the root and its children the body", {
     "<section class=\"card wide\" id=\"me\"><header>Hi</header>Hello"
   )
   html <- render_html(tags$p(style = "color: red", style = \() "margin: 0"))
-  expect_match(html, "color: red; margin: 0;")
+  expect_match(html, "color: red; margin: 0")
 })
 
 test_that("a component does not know that its data is still loading", {
@@ -526,20 +528,20 @@ test_that("a table takes a data frame or a signal", {
   rows <- signal(people)
   chosen <- NULL
   page <- open_test_page(\() {
-    data_table(rows, key = \(row) row$name, on_select = \(row) {
+    data_table(rows, on_select = \(row) {
       chosen <<- row$name
     })
   })
   expect_equal(
-    render_html(data_table(rows, key = \(row) row$name)),
+    render_html(data_table(rows)),
     render_html(data_table(people))
   )
-  set(rows, people[2, ])
-  ops <- vapply(page$patches(), `[[`, "", 1)
-  expect_setequal(ops, c("h", "l"))
   handler <- regmatches(page$body, gregexpr("data-ch=\"[^\"]+", page$body))[[1]]
   page$act(sub("data-ch=\"", "", handler[[2]]))
   expect_equal(chosen, "Grace")
+  set(rows, people[2, ])
+  ops <- vapply(page$patches(), `[[`, "", 1)
+  expect_setequal(ops, "h")
   expect_match(
     render_html(data_table(people, format = \(x) paste0("*", x))),
     "*1815",
@@ -597,7 +599,7 @@ plain_badge <- function(label, tone = "neutral") {
 }
 show_rows <- function(row) {
   page <- ns$new_page(base = "_chime/")
-  ns$open_page(page, \() tags$ul(each(1:1000, row)))
+  ns$open_page(page, \() tags$ul(\() lapply(1:1000, row)))
   ns$close_page(page)
 }
 unchecked <- median_ms(

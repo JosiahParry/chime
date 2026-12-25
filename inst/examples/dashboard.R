@@ -33,9 +33,13 @@ load_total <- function() answer_later(2, nrow(iris))
 summary_table <- function(data) {
   tags$table(
     tags$thead(tags$tr(tags$th("Measure"), tags$th("Mean"))),
-    tags$tbody(each(data, key = \(row) row$measure, \(row) {
-      tags$tr(tags$td(row$measure), tags$td(row$mean))
-    }))
+    tags$tbody(\() {
+      Map(
+        \(measure, mean) tags$tr(tags$td(measure), tags$td(mean)),
+        data()$measure,
+        data()$mean
+      )
+    })
   )
 }
 

@@ -96,9 +96,7 @@ rows <- lapply(1:1000, \(i) list(id = i, text = paste("Item", i), n = 0))
 items <- signal(rows)
 list_page <- helper$new_test_page(
   \() {
-    tags$ul(each(items, \(item) tags$li(item$text, item$n), key = \(item) {
-      item$id
-    }))
+    tags$ul(\() lapply(items(), \(item) tags$li(item$text, item$n)))
   },
   env = new.env()
 )

@@ -52,9 +52,9 @@ sign_up <- function() {
     ),
     show(
       \() length(members()) > 0,
-      bc_card(bc_card_body(each(members, key = \(m) m$id, \(m) {
-        tags$p(m$name, " ", bc_badge(m$plan))
-      })))
+      bc_card(bc_card_body(\() {
+        lapply(members(), \(m) tags$p(m$name, " ", bc_badge(m$plan)))
+      }))
     )
   )
 }

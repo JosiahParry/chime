@@ -50,9 +50,11 @@ app <- function() {
       "Shuffle"
     ),
     tags$p(id = "order", \() paste(rows(), collapse = "")),
-    tags$table(tags$tbody(each(rows, key = identity, \(row) {
-      tags$tr(id = paste0("row-", row), tags$td(row), tags$td(tags$input()))
-    }))),
+    tags$table(tags$tbody(\() {
+      lapply(rows(), \(row) {
+        tags$tr(id = paste0("row-", row), tags$td(row), tags$td(tags$input()))
+      })
+    })),
 
     tags$button(
       id = "grow",

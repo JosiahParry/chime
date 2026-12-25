@@ -5,7 +5,6 @@
 #   ["h", slot, html]                 replace the content of a slot
 #   ["a", element, name, value]       set an attribute, or remove it for null
 #   ["p", element, property, value]   set `value` or `checked`
-#   ["l", list, row ids, [[id, html]]] reorder a list and add rows
 #   ["w", boundary, part]             show "content" or "fallback"
 #   ["d", html]                       add tags to the <head>
 #
@@ -281,6 +280,7 @@ matches_page <- function(page, when) {
 some <- function(x, f, ...) any(vapply(x, f, NA, ...))
 
 send_away <- function(socket) {
+  force(socket)
   later::later(
     function() {
       socket$send("{\"gone\":true}")

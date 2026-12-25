@@ -36,7 +36,7 @@ run_app(counter, title = "Counter")
 4. Compute with `memo()`.
    Use `effect()` only for work outside the graph, such as files and logs.
    Do not set a signal in an effect when a memo can compute it.
-5. Give `each()` a `key` when rows can move or disappear.
+5. Write lists with `lapply()` in a slot, and give each row an `id` when it contains an input.
 6. Load data in `resource()` or `action()`, with a function that returns a promise.
    chime does not move R code to another process.
    A slow handler stops every visitor.
@@ -80,15 +80,13 @@ Use `on_focusin`, `on_focusout`, and `on_mouseover` for those.
 ```r
 show(\() count() > 5, tags$p("Many"), fallback = tags$p("Few"))
 
-tags$ul(each(todos, \(todo) tags$li(todo$text), key = \(todo) todo$id))
+tags$ul(\() lapply(todos(), \(todo) tags$li(todo$text)))
 ```
 
 - Pass `show()` a function as content when it needs the condition: `\() tags$p(user()$name)`.
-- `items` can be a list, a vector, or a data frame.
-  A row of a data frame arrives as a list.
-- In a table, write `tags$tbody(each(...))`.
+- In a table, write `tags$tbody(\() lapply(...))`.
   Browsers move rows that are directly in `tags$table()`, so chime rejects them.
-- `row` receives a plain value. chime calls it again when that item changes, so keep signals that must survive outside the row.
+- A change to the list builds every row again, so keep signals that must survive outside the rows.
 
 ## Data
 
@@ -96,7 +94,7 @@ tags$ul(each(todos, \(todo) tags$li(todo$text), key = \(todo) todo$id))
 users <- resource(\() read_users(team()))
 
 suspense(
-  tags$ul(each(users, \(user) tags$li(user$name), key = \(user) user$id)),
+  tags$ul(\() lapply(users(), \(user) tags$li(user$name))),
   fallback = "Loading..."
 )
 ```

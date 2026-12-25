@@ -60,16 +60,13 @@ tags$button(disabled = \() !is_valid(), "Save")
 tags$input(bind_value = name)
 ```
 
-Use `show()` for conditions and `each()` for lists.
-With a `key`, `each()` keeps the elements of unchanged rows when they move.
+Use `show()` for conditions and `lapply()` for lists.
 
 ```r
-tags$ul(
-  each(todos, \(todo) tags$li(todo$text), key = \(todo) todo$id)
-)
+tags$ul(\() lapply(todos(), \(todo) tags$li(todo$text)))
 ```
 
-In a table, put `each()` inside `tags$tbody()`.
+In a table, put the function inside `tags$tbody()`.
 
 ## Loading data
 
