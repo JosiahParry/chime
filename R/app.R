@@ -143,7 +143,7 @@ page_handler <- function(app, rest, title, head, lang) {
       rep(list(missing_arg()), length(names) + 1L),
       c(names, "provided")
     ),
-    expr((!!serve)(list(!!!set_names(syms(names))), provided))
+    expr((!!serve)(list(!!!set_names(syms(names))), !!sym("provided")))
   )
 }
 
