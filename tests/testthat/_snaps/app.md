@@ -9,10 +9,10 @@
 # route_app() rejects an argument it cannot fill
 
     Code
-      route_app(doorbell::router(), "/users/{id}", function(user_id) user_id)
+      doorbell::serve(route_app(doorbell::router(), "/users/{id}", function(user_id)
+        user_id), port = 0, block = FALSE)
     Condition
-      Error in `route_app()`:
-      ! `app` has an argument that chime cannot fill: `user_id`.
-      i Use `req`, `params`, `query`, a parameter in `path`, or a default value.
-      i Read a parameter that `doorbell::mount()` adds from `params`.
+      Error in `doorbell::serve()`:
+      ! The handler for "/users/{id}" asks for `user_id`, which nothing provides.
+      i It can name `req`, `params`, `query`, `body`, `provided`, and `id`.
 

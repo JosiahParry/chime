@@ -301,22 +301,29 @@ render_attributes <- function(tag, ctx) {
   out
 }
 
-# htmltools allows a name twice, and joins the values with a space.
+# htmltools allows a name twice, and joins the values with a space. Handlers
+# and bindings stay apart, so that each one runs.
 combine_attributes <- function(attribs) {
-  groups <- split(
-    unname(attribs),
-    factor(names(attribs), unique(names(attribs)))
-  )
-  lapply(groups, function(values) {
-    if (length(values) == 1L) {
-      return(values[[1L]])
+  is_code <- grepl("^(on|bind)_", names(attribs))
+  plain <- attribs[!is_code]
+  groups <- split(unname(plain), factor(names(plain), unique(names(plain))))
+  joined <- .mapply(join_values, list(groups, names(groups)), NULL)
+  c(stats::setNames(joined, names(groups)), attribs[is_code])
+}
+
+join_values <- function(values, name) {
+  if (length(values) == 1L) {
+    return(values[[1L]])
+  }
+  join <- function() {
+    parts <- unlist(lapply(values, function(x) if (is.function(x)) x() else x))
+    if (name != "style") {
+      return(paste(parts, collapse = " "))
     }
-    join <- function() {
-      parts <- lapply(values, function(x) if (is.function(x)) x() else x)
-      paste(unlist(parts), collapse = " ")
-    }
-    if (any(vapply(values, is.function, NA))) join else join()
-  })
+    parts <- sub("[;[:space:]]+$", "", parts)
+    paste(parts[nzchar(parts)], collapse = "; ")
+  }
+  if (any(vapply(values, is.function, NA))) join else join()
 }
 
 write_attribute <- function(name, value) {

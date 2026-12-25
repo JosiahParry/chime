@@ -125,5 +125,5 @@ source(system.file("examples", "todo.R", package = "chime"))
   Use promises for anything that waits, such as a request to another server.
 - An app needs JavaScript in the browser.
   Without it, visitors see the first HTML and cannot interact with it.
-- doorbell runs no middleware for WebSockets.
-  Check the user in the function you pass to `route_app()`.
+- A page checks the user when it opens and when it reconnects.
+  Call `reload_pages()` when a user signs out, as `?route_app` shows.

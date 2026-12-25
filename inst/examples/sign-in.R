@@ -1,0 +1,104 @@
+# Members see a shared notice board, and admins can clear it.
+#
+#   source(system.file("examples", "sign-in.R", package = "chime"))
+#
+# Sign in as ann@example.com (an admin) or bo@example.com. Both use the password
+# "tulip".
+
+library(chime)
+library(doorbell)
+library(htmltools)
+
+# A real app reads these from a database.
+password <- sodium::password_store("tulip")
+users <- list(
+  ann = list(id = "ann", name = "Ann", admin = TRUE, password = password),
+  bo = list(id = "bo", name = "Bo", admin = FALSE, password = password)
+)
+notices <- signal(list())
+
+current_user <- function(session) {
+  if (!is.null(session$user_id)) users[[session$user_id]]
+}
+
+members_only <- function(user) {
+  if (is.null(user)) redirect("/sign-in")
+}
+
+sign_in <- function(body) {
+  id <- sub("@example\\.com$", "", paste(body$email))
+  user <- if (id %in% names(users)) users[[id]]
+  if (
+    is.null(user) ||
+      !sodium::password_verify(user$password, paste(body$password))
+  ) {
+    return(redirect("/sign-in?wrong=1"))
+  }
+  redirect("/") |> set_session(user_id = user$id)
+}
+
+sign_out <- function(user) {
+  id <- user$id
+  reload_pages(\(user) identical(user$id, id))
+  redirect("/sign-in") |> clear_session()
+}
+
+sign_in_page <- function(query) {
+  tags$form(
+    method = "post",
+    if (!is.null(query$wrong)) {
+      tags$p(role = "alert", "Wrong email or password.")
+    },
+    tags$label("Email", tags$input(name = "email", type = "email")),
+    tags$label("Password", tags$input(name = "password", type = "password")),
+    tags$button("Sign in")
+  )
+}
+
+user_menu <- function() {
+  user <- use_context("user")
+  tags$form(
+    method = "post",
+    action = "/sign-out",
+    tags$span("Signed in as ", user$name),
+    tags$button("Sign out")
+  )
+}
+
+board <- function(user) {
+  draft <- signal("")
+  post <- function() {
+    update(notices, \(all) c(all, list(paste0(user$name, ": ", draft()))))
+    set(draft, "")
+  }
+
+  view(
+    user_menu(),
+    tags$ul(each(notices, \(notice) tags$li(notice))),
+    tags$form(
+      on_submit = post,
+      tags$input(`aria-label` = "Notice", bind_value = draft),
+      tags$button("Post")
+    ),
+    show(
+      \() isTRUE(user$admin),
+      \() {
+        tags$button(id = "clear", on_click = \() set(notices, list()), "Clear")
+      }
+    )
+  )
+}
+
+members <- router() |>
+  on_request(members_only) |>
+  route_app("/", board, title = "Notices")
+
+app <- router() |>
+  add_sessions() |>
+  provide(user = current_user) |>
+  route_app("/sign-in", sign_in_page, title = "Sign in") |>
+  route_post("/sign-in", sign_in) |>
+  route_post("/sign-out", sign_out) |>
+  nest_router("/", members)
+
+serve(app, port = 8080)

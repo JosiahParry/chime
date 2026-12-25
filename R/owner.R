@@ -72,7 +72,8 @@ on_cleanup <- function(fn) {
 #' Context
 #'
 #' `provide_context()` makes a value available to the code that runs after it in
-#' the same page, slot, or effect. `use_context()` finds the nearest value.
+#' the same page, slot, or effect. `use_context()` finds the nearest value, and
+#' then looks in those from [doorbell::provide()].
 #'
 #' @param key String. The name of the value.
 #' @param value Any R object, often a [signal()].
@@ -87,8 +88,9 @@ on_cleanup <- function(fn) {
 #' components it creates. In `view(a(), b())`, `b()` also finds what `a()`
 #' provides. Pass `\() a()` to keep the value inside a slot.
 #'
-#' A component you pass as an argument runs before the function it is passed to.
-#' Pass a function, such as `\() toolbar()`, when it needs a context from there.
+#' R runs a component you pass as an argument when the function first uses that
+#' argument, which can be before the function provides a value. Pass a function,
+#' such as `\() toolbar()`, when the component needs a context from there.
 #' @export
 #' @examples
 #' toolbar <- function() {
@@ -114,7 +116,14 @@ provide_context <- function(key, value) {
 use_context <- function(key, default = NULL) {
   check_string(key, allow_empty = FALSE)
   found <- context_use(key)
-  if (is.null(found)) default else found[[1L]]
+  if (!is.null(found)) {
+    return(found[[1L]])
+  }
+  provided <- context_use("chime_provided")
+  if (is.null(provided)) {
+    return(default)
+  }
+  untrack(provided[[1L]](key, default))
 }
 
 log_error <- function(cnd, where) {

@@ -47,6 +47,7 @@ reference:
     desc: Pages on a doorbell router.
     contents:
       - route_app
+      - reload_pages
   - title: Package
     contents:
       - chime-package

@@ -40,6 +40,17 @@ const start = (command, args, pattern) =>
     child.on("exit", () => reject(new Error(out)));
   });
 
+// Run an example that has its own router on a free port.
+const serveRouter = (name) =>
+  start(
+    "Rscript",
+    [
+      "-e",
+      `serve <- function(app, ...) { s <- doorbell::serve(app, port = 0, block = FALSE); cat("URL:", s$url(), "\\n"); while (TRUE) later::run_now(1) }; source("inst/examples/${name}.R", local = TRUE)`,
+    ],
+    /URL: (\S+)/
+  );
+
 // Run an example on a free port.
 const serve = (name) =>
   start(
@@ -116,7 +127,7 @@ const open = async (url, { setup = "", ready = "connected" } = {}) => {
 
 try {
   const names = ["counter", "todo", "dashboard", "basecoat"];
-  const urls = Object.fromEntries(await Promise.all([...names.map(async (name) => [name, await serve(name)]), (async () => ["dom", await start("Rscript", ["dev/browser-app.R"], /URL: (\S+)/)])()]));
+  const urls = Object.fromEntries(await Promise.all([...names.map(async (name) => [name, await serve(name)]), (async () => ["dom", await start("Rscript", ["dev/browser-app.R"], /URL: (\S+)/)])(), (async () => ["signIn", await serveRouter("sign-in")])()]));
 
   const counter = await open(urls.counter);
   check("counter renders on the server", (await counter.text("strong")) === "0");
@@ -175,6 +186,46 @@ try {
   await basecoat.click(".btn");
   check("a basecoat form adds a member", await until(async () => /Ada/.test(await basecoat.run("document.body.innerText"))));
   await basecoat.shot("basecoat");
+
+  const signIn = async (page, email, password = "tulip") => {
+    await page.click("input[name=email]");
+    await page.type(email);
+    await page.click("input[name=password]");
+    await page.type(password);
+    await page.click("button");
+  };
+  const at = (page, path) => until(() => page.run(`location.pathname + location.search === ${JSON.stringify(path)} && document.documentElement.dataset.chime === "connected"`));
+  const ann = await open(urls.signIn);
+  check("a visitor lands on the sign-in page", await at(ann, "/sign-in"), await ann.run("location.href"));
+  await signIn(ann, "ann@example.com", "rose");
+  check("a wrong password shows a message", (await at(ann, "/sign-in?wrong=1")) && /Wrong email/.test(await ann.run("document.body.innerText")));
+  await signIn(ann, "ann@example.com");
+  check("the right one opens the page", (await at(ann, "/")) && /Signed in as Ann/.test(await ann.run("document.body.innerText")), await ann.run("document.body.innerText"));
+  check("scripts can't read the session", (await ann.run("document.cookie")) === "");
+  check("an admin sees the button", await ann.run(`document.querySelector("#clear") !== null`));
+  await ann.click("input[aria-label=Notice]");
+  await ann.type("Tea at four");
+  await ann.press("Enter", "Enter", 13);
+  check("a member posts a notice", await until(async () => /Ann: Tea at four/.test(await ann.run("document.body.innerText"))));
+  await ann.shot("sign-in");
+  const second = await open(urls.signIn);
+  check("another tab is signed in too", (await at(second, "/")) && /Tea at four/.test(await second.run("document.body.innerText")));
+  await ann.click("form[action='/sign-out'] button");
+  check("signing out leaves the page", await at(ann, "/sign-in"));
+  check("and signs the other tab out", await at(second, "/sign-in"), await second.run("location.href + document.documentElement.dataset.chime"));
+  await signIn(second, "bo@example.com");
+  check("another user does not get the admin button", (await at(second, "/")) && (await second.run(`document.querySelector("#clear") === null`)));
+  // The session ends while the tab is offline.
+  await second.run(`(() => { const send = WebSocket.prototype.send; WebSocket.prototype.send = function (x) { window.socket = this; return send.call(this, x); }; })()`);
+  await second.click("input[aria-label=Notice]");
+  await second.type("x");
+  await until(() => second.run("!!window.socket"));
+  await second.call("Network.enable");
+  await second.call("Network.clearBrowserCookies");
+  // The page reloads itself at most once in five seconds.
+  await sleep(5000);
+  await second.run("window.socket.close()");
+  check("a lost session leads back to the sign-in page", await at(second, "/sign-in"), await second.run("location.href + document.documentElement.dataset.chime"));
 
   // dev/browser-app.R covers what the examples do not.
   const dom = await open(urls.dom);

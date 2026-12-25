@@ -23,9 +23,9 @@ run_app(app, ..., host = "127.0.0.1", port = 8080L, block = !interactive())
 \item{path}{String. The path of the page. It can contain parameters, such as
 \code{"/users/{id}"}.}
 
-\item{app}{Function. Returns a view. It receives the arguments it names:
-\code{req}, \code{params}, \code{query}, or a parameter in \code{path}. Read a parameter that
-\code{\link[doorbell:mount]{doorbell::mount()}} adds from \code{params}.}
+\item{app}{Function. Returns a view. It receives the arguments it names, as
+a \code{\link[doorbell:route]{doorbell::route()}} handler does: \code{req}, \code{params}, \code{query}, a parameter in
+the path, or a value from \code{\link[doorbell:provide]{doorbell::provide()}}.}
 
 \item{title}{String. The title of the page.}
 
@@ -58,14 +58,31 @@ events and patches.
 When a tab closes, chime waits 30 seconds for it to return and then disposes
 of everything the page created.
 
-doorbell does not run middleware for WebSockets. Check the user in \code{app} with
-\code{req}, and \code{\link[doorbell:mount]{doorbell::mount()}} a router that has middleware beside this one.
 The socket only accepts the random id of a page that \code{app} rendered.
+}
+\section{Sign-in}{
+
+Add \code{\link[doorbell:on_request]{doorbell::on_request()}} to the router to decide who can open a page.
+doorbell runs the same check before the page's socket connects.
+
+\code{\link[=use_context]{use_context()}} finds every value from \code{\link[doorbell:provide]{doorbell::provide()}}, so any component
+can call \code{use_context("user")}.
+
+A page reads its user once, when it loads. Call \code{\link[=reload_pages]{reload_pages()}} when that
+user signs out.
+
+Write the sign-in form with \code{method = "post"} and without \code{on_submit}, and
+answer it with \code{\link[doorbell:route_post]{doorbell::route_post()}}. Only a response can set a cookie, so
+an event handler can't sign anyone in.
+}
+
+\section{Closed pages}{
 
 If chime closes the page of an open tab, the browser loads it again. If that
 happens twice in five seconds, the tab shows a message instead, in an
 element with the class \code{chime-closed}.
 }
+
 \section{Options}{
 
 \itemize{

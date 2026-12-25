@@ -109,6 +109,28 @@ test_that("handler options reach the browser", {
   )
 })
 
+test_that("handlers for the same event all run, with their options", {
+  ran <- character()
+  t <- new_test_page(\() {
+    tags$a(
+      on_click = prevent_default(\() ran <<- c(ran, "a")),
+      on_click = \() ran <<- c(ran, "b")
+    )
+  })
+  expect_match(t$body, "data-ch-on=\"click:p\"", fixed = TRUE)
+  t$act("1")
+  expect_identical(ran, c("a", "b"))
+})
+
+test_that("a binding needs a signal", {
+  for (value in list("a", \() "a")) {
+    expect_error(
+      render_html(tags$input(bind_value = value)),
+      "`bind_value` must be a signal"
+    )
+  }
+})
+
 test_that("bind_value updates in both directions without an echo", {
   name <- signal("Ada")
   t <- new_test_page(\() tags$input(type = "text", bind_value = name))

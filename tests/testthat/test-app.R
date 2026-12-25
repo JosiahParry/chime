@@ -17,7 +17,7 @@ fetch <- function(url) {
     function(value) out <<- value
   )
   run_until(function() {
-    curl::multi_run(timeout = 0.01, poll = TRUE)
+    curl::multi_run(timeout = 0, poll = TRUE)
     !is.null(out)
   })
   out$text <- rawToChar(out$content)
@@ -39,6 +39,7 @@ open_client <- function(url, page, origin = NULL, env = parent.frame()) {
     client$messages[[length(client$messages) + 1L]] <- event$data
   })
   client$socket$onClose(function(event) client$closed <- TRUE)
+  client$socket$onError(function(event) client$closed <- TRUE)
   client$send <- function(...) {
     client$socket$send(yyjsonr::write_json_str(list(...), auto_unbox = TRUE))
   }
@@ -161,7 +162,9 @@ test_that("an app receives path parameters and works below another router", {
   skip_if_no_client()
   user <- \(id, query) tags$p("user ", id, query$tab)
   inner <- route_app(doorbell::router(), "/users/{id}", user)
-  url <- local_server(doorbell::router() |> doorbell::mount("/admin", inner))
+  url <- local_server(
+    doorbell::router() |> doorbell::nest_router("/admin", inner)
+  )
   page <- fetch(paste0(url, "/admin/users/7?tab=x"))
   expect_match(page$text, "<p>user 7x</p>", fixed = TRUE)
   expect_match(page$text, "src=\"./7/_chime/chime.js", fixed = TRUE)
@@ -338,11 +341,123 @@ test_that("a new visitor replaces the oldest page without a browser", {
   expect_length(the$pages, 2)
 })
 
+# What a browser makes of a relative URL.
+resolve_path <- function(path, relative) {
+  folder <- sub("[^/]*$", "", path)
+  while (startsWith(relative, "../")) {
+    relative <- sub("^../", "", relative)
+    folder <- sub("[^/]+/$", "", folder)
+  }
+  paste0(folder, relative)
+}
+
 test_that("route_app() rejects an argument it cannot fill", {
   expect_snapshot(error = TRUE, {
-    route_app(doorbell::router(), "/users/{id}", \(user_id) user_id)
+    route_app(doorbell::router(), "/users/{id}", \(user_id) user_id) |>
+      doorbell::serve(port = 0, block = FALSE)
   })
-  expect_no_error(
-    route_app(doorbell::router(), "/f/{*rest}", \(rest, req, n = 1, ...) n)
+  skip_if_no_client()
+  url <- local_server(
+    route_app(doorbell::router(), "/f/{*rest}", \(rest, req, n = 1, ...) {
+      paste(rest, n)
+    })
   )
+  for (path in c("/f/a", "/f/a/b/c", "/f/a%2Fb/c")) {
+    text <- fetch(paste0(url, path))$text
+    script <- sub(".*src=\"([^\"?]+chime.js).*", "\\1", text)
+    expect_identical(
+      resolve_path(path, script),
+      "/f/_chime/chime.js"
+    )
+  }
+  expect_identical(fetch(paste0(url, "/f/_chime/chime.js"))$status_code, 200L)
+})
+
+test_that("provided values reach the app and any component", {
+  skip_if_no_client()
+  calls <- 0
+  name <- function(suffix = "") {
+    tags$p(use_context("user")$name, use_context("theme", "light"), suffix)
+  }
+  app <- function(user, plan = "none", other = "default") {
+    view(name(), \() name("!"), tags$b(user$name, plan, other))
+  }
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::provide(
+        plan = "team",
+        user = \(query) {
+          calls <<- calls + 1
+          promises::promise_resolve(list(name = query$as))
+        }
+      ) |>
+      route_app("/", app)
+  )
+  text <- fetch(paste0(url, "?as=Ann"))$text
+  expect_match(text, "<p>Annlight</p>", fixed = TRUE)
+  expect_match(text, "<p>Annlight!</p>", fixed = TRUE)
+  expect_match(text, "<b>Annteamdefault</b>", fixed = TRUE)
+  expect_identical(calls, 1)
+  expect_null(use_context("user"))
+})
+
+test_that("on_request() guards a page and its socket", {
+  skip_if_no_client()
+  allowed <- TRUE
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::on_request(\() {
+        if (!allowed) doorbell::respond("No", status = 403L)
+      }) |>
+      route_app("/", counter)
+  )
+  page <- fetch(url)
+  expect_identical(page$status_code, 200L)
+  token <- page_token(page$text)
+  allowed <- FALSE
+  expect_identical(fetch(url)$status_code, 403L)
+  expect_identical(fetch(paste0(url, "/_chime/chime.js"))$status_code, 403L)
+  client <- open_client(url, token)
+  expect_true(client$closed)
+  expect_null(the$pages[[token]]$socket)
+  allowed <- TRUE
+  client <- open_client(url, token)
+  expect_true(run_until(\() !is.null(the$pages[[token]]$socket)))
+})
+
+test_that("reload_pages() closes the pages it matches", {
+  skip_if_no_client()
+  clicks <- character()
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::provide(user = \(query) query$as) |>
+      route_app("/", \(user) {
+        tags$button(on_click = \() clicks <<- c(clicks, user))
+      })
+  )
+  tokens <- vapply(c("ann", "bo"), "", FUN = \(who) {
+    page_token(fetch(paste0(url, "?as=", who))$text)
+  })
+  test <- environment()
+  clients <- lapply(tokens, \(token) open_client(url, token, env = test))
+  expect_true(run_until(\() {
+    all(vapply(tokens, \(token) !is.null(the$pages[[token]]$socket), NA))
+  }))
+  expect_identical(reload_pages(\(user) user == "ann"), 1L)
+  expect_identical(reload_pages(\(team) TRUE), 0L)
+  for (client in clients) {
+    client$send(
+      type = "event",
+      seq = 0,
+      handler = "1:click",
+      event = list(type = "click")
+    )
+  }
+  expect_true(clients$ann$wait(1))
+  expect_identical(clients$ann$messages[[1]], "{\"gone\":true}")
+  expect_true(run_until(\() clients$ann$closed))
+  expect_identical(clicks, "bo")
+  expect_false(clients$bo$closed)
+  expect_gte(reload_pages(\() TRUE), 1L)
+  expect_null(the$pages[[tokens[["bo"]]]])
 })

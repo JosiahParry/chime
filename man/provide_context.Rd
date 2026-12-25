@@ -22,7 +22,8 @@ returns the value or \code{default}.
 }
 \description{
 \code{provide_context()} makes a value available to the code that runs after it in
-the same page, slot, or effect. \code{use_context()} finds the nearest value.
+the same page, slot, or effect. \code{use_context()} finds the nearest value, and
+then looks in those from \code{\link[doorbell:provide]{doorbell::provide()}}.
 }
 \details{
 Call both functions in the body of a component. Provide a value before you
@@ -32,8 +33,9 @@ A component is a plain function call, so it does not limit a value to the
 components it creates. In \code{view(a(), b())}, \code{b()} also finds what \code{a()}
 provides. Pass \verb{\\() a()} to keep the value inside a slot.
 
-A component you pass as an argument runs before the function it is passed to.
-Pass a function, such as \verb{\\() toolbar()}, when it needs a context from there.
+R runs a component you pass as an argument when the function first uses that
+argument, which can be before the function provides a value. Pass a function,
+such as \verb{\\() toolbar()}, when the component needs a context from there.
 }
 \examples{
 toolbar <- function() {

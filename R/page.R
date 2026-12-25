@@ -17,6 +17,7 @@ new_page <- function(live = TRUE, base = "") {
   page$id <- if (live) new_token() else "static"
   page$live <- live
   page$base <- base
+  page$provided <- NULL
   page$scope <- NULL
   page$socket <- NULL
   page$expiry <- NULL
@@ -150,6 +151,9 @@ open_page <- function(page, content) {
       log_error(cnd, "a view")
       NULL
     })
+    if (!is.null(page$provided)) {
+      provide_context("chime_provided", page$provided)
+    }
     page$rendering <- TRUE
     html <- untrack(render(content(), new_context(page)))
     page$rendering <- FALSE
@@ -227,6 +231,63 @@ close_page <- function(page) {
   }
   scope_dispose(page$scope)
   invisible()
+}
+
+#' Reload open pages
+#'
+#' Closes the pages that `when` returns `TRUE` for, in every tab and window. Each
+#' browser then loads its page again, and gets what the visitor can see now.
+#'
+#' @param when Function. It names values from [doorbell::provide()], and receives
+#'   those that the page loaded with.
+#' @return The number of pages, invisibly.
+#' @details
+#' chime skips a page whose router does not provide a value that `when` names.
+#'
+#' The pages stop at once, and their browsers reload half a second later. By then
+#' a browser has the new cookie of the response that signs its user out.
+#' @export
+#' @examples
+#' sign_out <- function(user) {
+#'   id <- user$id
+#'   reload_pages(\(user) identical(user$id, id))
+#'   doorbell::redirect("/sign-in") |> doorbell::clear_session()
+#' }
+reload_pages <- function(when) {
+  check_function(when)
+  pages <- Filter(function(page) matches_page(page, when), list_pages())
+  for (page in pages) {
+    socket <- page$socket
+    page$socket <- NULL
+    close_page(page)
+    if (!is.null(socket)) {
+      send_away(socket)
+    }
+  }
+  invisible(length(pages))
+}
+
+matches_page <- function(page, when) {
+  names <- setdiff(names2(formals(args(when))), "...")
+  absent <- new.env()
+  find <- page$provided %||% function(name, default) default
+  values <- lapply(set_names(names), find, default = absent)
+  if (some(values, identical, absent)) {
+    return(FALSE)
+  }
+  isTRUE(inject(when(!!!values)))
+}
+
+some <- function(x, f, ...) any(vapply(x, f, NA, ...))
+
+send_away <- function(socket) {
+  later::later(
+    function() {
+      socket$send("{\"gone\":true}")
+      socket$close(1000L, "Page closed")
+    },
+    0.5
+  )
 }
 
 # The socket ------------------------------------------------------------------

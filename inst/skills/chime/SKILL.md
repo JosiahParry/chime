@@ -148,9 +148,32 @@ doorbell::router() |>
   doorbell::serve(port = 8080)
 ```
 
-The app function runs once per visit and can name `req`, `params`, `query`, and path parameters.
-`route_app()` rejects other arguments that have no default.
-doorbell runs no middleware for WebSockets, so check the user with `req` in the app function.
+The app function runs once per visit and receives the arguments it names: `req`, `params`, `query`, path parameters, and values from `doorbell::provide()`.
+`serve()` rejects other arguments that have no default.
+
+## Sign-in
+
+```r
+library(doorbell)
+
+members <- router() |>
+  on_request(\(user) if (is.null(user)) redirect("/sign-in")) |>
+  route_app("/", \(user) home(user))
+
+router() |>
+  add_sessions(Sys.getenv("SESSION_KEY")) |>
+  provide(user = \(session) find_user(session$user_id)) |>
+  route_app("/sign-in", sign_in_page) |>
+  route_post("/sign-in", sign_in) |>
+  nest_router("/", members)
+```
+
+- `on_request()` guards the page and its WebSocket.
+- `use_context("user")` reads the provided value in any component.
+- A page keeps the values it loaded with. Call `reload_pages()` when a user signs out or loses a right.
+- Sign in and out with a form and a `doorbell::route_post()`, because only a response can set a cookie.
+- `reload_pages(\(user) identical(user$id, id))` reloads the open pages of one user.
+- `system.file("examples", "sign-in.R", package = "chime")` is a complete app.
 
 ## Test
 

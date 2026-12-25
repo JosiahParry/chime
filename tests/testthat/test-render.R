@@ -334,3 +334,16 @@ test_that("a static select marks its option", {
     )
   )
 })
+
+test_that("repeated styles join into one", {
+  colour <- signal("red")
+  t <- new_test_page(\() {
+    tags$p(style = "margin: 0;", style = \() paste0("color: ", colour()))
+  })
+  expect_match(t$body, "style=\"margin: 0; color: red\"", fixed = TRUE)
+  set(colour, "blue")
+  expect_identical(
+    t$patches(),
+    list(list("a", "1", "style", "margin: 0; color: blue"))
+  )
+})

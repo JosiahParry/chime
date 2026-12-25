@@ -6,9 +6,9 @@
 #' @param router A `doorbell::router()`.
 #' @param path String. The path of the page. It can contain parameters, such as
 #'   `"/users/{id}"`.
-#' @param app Function. Returns a view. It receives the arguments it names:
-#'   `req`, `params`, `query`, or a parameter in `path`. Read a parameter that
-#'   [doorbell::mount()] adds from `params`.
+#' @param app Function. Returns a view. It receives the arguments it names, as
+#'   a [doorbell::route()] handler does: `req`, `params`, `query`, a parameter in
+#'   the path, or a value from [doorbell::provide()].
 #' @param title String. The title of the page.
 #' @param head Tags for the `<head>`, such as a stylesheet, or `NULL`.
 #' @param lang String. The language of the page.
@@ -28,10 +28,23 @@
 #' When a tab closes, chime waits 30 seconds for it to return and then disposes
 #' of everything the page created.
 #'
-#' doorbell does not run middleware for WebSockets. Check the user in `app` with
-#' `req`, and [doorbell::mount()] a router that has middleware beside this one.
 #' The socket only accepts the random id of a page that `app` rendered.
 #'
+#' @section Sign-in:
+#' Add [doorbell::on_request()] to the router to decide who can open a page.
+#' doorbell runs the same check before the page's socket connects.
+#'
+#' [use_context()] finds every value from [doorbell::provide()], so any component
+#' can call `use_context("user")`.
+#'
+#' A page reads its user once, when it loads. Call [reload_pages()] when that
+#' user signs out.
+#'
+#' Write the sign-in form with `method = "post"` and without `on_submit`, and
+#' answer it with [doorbell::route_post()]. Only a response can set a cookie, so
+#' an event handler can't sign anyone in.
+#'
+#' @section Closed pages:
 #' If chime closes the page of an open tab, the browser loads it again. If that
 #' happens twice in five seconds, the tab shows a message instead, in an
 #' element with the class `chime-closed`.
@@ -81,19 +94,15 @@ route_app <- function(
   check_string(title)
   check_string(lang, allow_empty = FALSE)
   check_character(origins)
-  check_app_arguments(app, path)
-  root <- paste0(sub("/$", "", path), "/_chime")
+  # Nothing can follow a `{*rest}` parameter, so its assets go in front of it.
+  rest <- regmatches(
+    path,
+    regexpr("(?<=\\{\\*)[^}]+(?=\\}$)", path, perl = TRUE)
+  )
+  root <- paste0(sub("/(\\{\\*[^}]+\\})?$", "", path), "/_chime")
 
   router |>
-    doorbell::route_get(path, function(req, params, query) {
-      serve_page(
-        app,
-        list(req = req, params = params, query = query),
-        title,
-        head,
-        lang
-      )
-    }) |>
+    doorbell::route_get(path, page_handler(app, rest, title, head, lang)) |>
     doorbell::route_get(paste0(root, "/chime.js"), client_script()) |>
     doorbell::route_get(
       paste0(root, "/lib/{chime_library}/{*chime_file}"),
@@ -104,30 +113,6 @@ route_app <- function(
     doorbell::route_websocket(paste0(root, "/socket"), function(ws, req) {
       accept_socket(ws, req, origins)
     })
-}
-
-check_app_arguments <- function(app, path, call = caller_env()) {
-  arguments <- formals(args(app))
-  required <- names(arguments)[vapply(arguments, is_missing, NA)]
-  groups <- regmatches(
-    path,
-    gregexpr("(?<=\\{)\\*?[^{}]+(?=\\})", path, perl = TRUE)
-  )
-  parameters <- sub("^\\*", "", groups[[1L]])
-  unknown <- setdiff(required, c("req", "params", "query", "...", parameters))
-  if (length(unknown)) {
-    cli::cli_abort(
-      c(
-        "{.arg app} has {cli::qty(unknown)}{?an argument/arguments} that
-         chime cannot fill: {.arg {unknown}}.",
-        i = "Use {.arg req}, {.arg params}, {.arg query}, a parameter in
-             {.arg path}, or a default value.",
-        i = "Read a parameter that {.fn doorbell::mount} adds from
-             {.arg params}."
-      ),
-      call = call
-    )
-  }
 }
 
 #' @rdname route_app
@@ -144,7 +129,33 @@ run_app <- function(
     doorbell::serve(host = host, port = port, block = block)
 }
 
-serve_page <- function(app, args, title, head, lang) {
+# Names the arguments that `app` requires, so doorbell reports a misspelled one.
+page_handler <- function(app, rest, title, head, lang) {
+  arguments <- formals(args(app))
+  required <- names(arguments)[vapply(arguments, is_missing, NA)]
+  names <- union(c("req", "params", "query"), setdiff(required, "..."))
+  serve <- function(args, provided) {
+    serve_page(app, args, provided, rest, title, head, lang)
+  }
+  # `serve` is inlined, because an app can have an argument of any name.
+  new_function(
+    set_names(
+      rep(list(missing_arg()), length(names) + 1L),
+      c(names, "provided")
+    ),
+    expr((!!serve)(list(!!!set_names(syms(names))), provided))
+  )
+}
+
+# Values for the arguments of `app` that have a default.
+find_optional <- function(app, args, provided) {
+  names <- setdiff(names2(formals(args(app))), c(names(args), "..."))
+  absent <- new.env()
+  values <- lapply(set_names(names), provided, default = absent)
+  values[!vapply(values, identical, NA, absent)]
+}
+
+serve_page <- function(app, args, provided, rest, title, head, lang) {
   if (!make_room()) {
     return(doorbell::respond(
       "Too many open pages. Try again later.",
@@ -152,9 +163,13 @@ serve_page <- function(app, args, title, head, lang) {
       headers = list("Retry-After" = "30")
     ))
   }
-  page <- new_page(base = relative_base(args$req$path()))
-  args <- c(args, args$params)
-  args <- args[intersect(names(formals(app)), names(args))]
+  page <- new_page(
+    base = relative_base(args$req$path(), unlist(args$params[rest]))
+  )
+  page$provided <- provided
+  args <- c(args, args$params[setdiff(names(args$params), names(args))])
+  args <- c(args, find_optional(app, args, provided))
+  args <- args[intersect(names(formals(args(app))), names(args))]
 
   body <- open_page(page, function() {
     list(if (!is.null(head)) htmltools::tags$head(head), inject(app(!!!args)))
@@ -166,12 +181,20 @@ serve_page <- function(app, args, title, head, lang) {
 }
 
 # A path relative to the page also works behind a proxy that adds a prefix.
-relative_base <- function(path) {
+relative_base <- function(path, rest = NULL) {
+  if (length(rest) > 0) {
+    slashes <- count_matches("/", rest) - count_matches("%2[Ff]", path)
+    return(paste0(strrep("../", max(slashes, 0)), "_chime/"))
+  }
   last <- sub("^.*/", "", path)
   if (nzchar(last)) {
     last <- paste0("./", utils::URLencode(last, reserved = TRUE), "/")
   }
   paste0(last, "_chime/")
+}
+
+count_matches <- function(pattern, x) {
+  lengths(regmatches(x, gregexpr(pattern, x)))
 }
 
 page_document <- function(page, body, title, lang) {

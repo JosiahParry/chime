@@ -228,6 +228,9 @@ bind_input <- function(id, tag, bound, ctx) {
     cli::cli_abort("An input can have one binding, not {length(bound)}.")
   }
   name <- names(bound)
+  if (!is.function(bound[[1L]]) && !inherits(bound[[1L]], "chime::Handler")) {
+    check_signal(bound[[1L]], arg = name)
+  }
   handler <- as_handler(bound[[1L]], arg = name)
   target <- handler@fn
   check_signal(target, arg = name)

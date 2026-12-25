@@ -550,6 +550,17 @@
     location.reload();
   };
 
+  // A browser hides why a socket failed. The script passes the same checks on
+  // the server, so its status tells whether this visitor may still be here.
+  const isRefused = async () => {
+    try {
+      const response = await fetch(script.src, { cache: "no-store", redirect: "manual" });
+      return response.type === "opaqueredirect" || (response.status >= 400 && response.status < 500);
+    } catch {
+      return false;
+    }
+  };
+
   const connect = () => {
     const current = new WebSocket(socketUrl);
     socket = current;
@@ -562,8 +573,9 @@
       queue.splice(0).forEach(send);
     };
     current.onmessage = (event) => receive(event.data);
-    current.onclose = () => {
+    current.onclose = async () => {
       if (socket !== current) return;
+      if (!ready && (await isRefused())) return reload();
       ready = false;
       status("reconnecting");
       const delay = Math.min(10000, 250 * 2 ** attempts++);
