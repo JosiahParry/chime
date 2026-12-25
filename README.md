@@ -1,0 +1,129 @@
+# chime
+
+chime builds reactive web pages in R.
+Signals store state, components return views, and chime sends the browser only what changed.
+The model comes from [Leptos](https://leptos.dev), and chime binds its `reactive_graph` crate.
+Pages run on [doorbell](https://github.com/JosiahParry/doorbell), an HTTP and WebSocket server written in Rust.
+
+## Installation
+
+chime needs [Rust](https://rustup.rs) 1.88 or later.
+
+```r
+# install.packages("pak")
+pak::pak("JosiahParry/chime")
+```
+
+## A counter
+
+```r
+library(chime)
+library(htmltools)
+
+counter <- function(start = 0) {
+  count <- signal(start)
+
+  view(
+    tags$button(on_click = \() set(count, count() + 1), "Add one"),
+    tags$p(class = \() if (count() > 9) "high", "Count: ", count)
+  )
+}
+
+run_app(counter, title = "Counter")
+```
+
+chime calls `counter()` once for each visitor and sends complete HTML.
+A click runs `on_click` in R.
+Two parts of this view read `count`: the class of the paragraph and the number in it.
+chime updates those two and leaves the rest of the page alone.
+
+## Reactive values
+
+| Function | Use |
+| --- | --- |
+| `signal()` | A value you can change with `set()` or `update()`. |
+| `memo()` | A value computed from others. Its readers run only when the result changes. |
+| `effect()` | Code that runs when a value it read changes. |
+| `resource()` | Data that chime loads through a promise. |
+| `action()` | Asynchronous work that starts when you call `dispatch()`. |
+
+Call a reactive value to read it: `count()`.
+Every function that reads one follows it, so you never list dependencies.
+
+## Slots
+
+Put a reactive value or a function in a tag, and chime treats that position as a slot.
+
+```r
+tags$p("Total: ", \() sum(prices()))
+tags$button(disabled = \() !is_valid(), "Save")
+tags$input(bind_value = name)
+```
+
+Use `show()` for conditions and `each()` for lists.
+With a `key`, `each()` keeps the elements of unchanged rows when they move.
+
+```r
+tags$ul(
+  each(todos, \(todo) tags$li(todo$text), key = \(todo) todo$id)
+)
+```
+
+In a table, put `each()` inside `tags$tbody()`.
+
+## Loading data
+
+A resource calls a function that returns a promise, and R keeps serving other visitors until it resolves.
+`suspense()` shows a fallback until the data arrives.
+`transition()` keeps the old content on the page while chime loads new data.
+
+```r
+forecast <- function() {
+  city <- signal("Oslo")
+  weather <- resource(\() get_weather(city()))
+
+  view(
+    tags$input(bind_value = debounce(city, 300)),
+    transition(
+      tags$p(\() weather()$summary),
+      fallback = "Loading..."
+    )
+  )
+}
+```
+
+Here `get_weather()` returns a promise from an asynchronous HTTP request.
+chime does not move R code to another process, so slow R code still stops every visitor.
+
+Put an `error_boundary()` around a part of the page that can fail.
+
+## Other routes
+
+`route_app()` adds a page to a doorbell router.
+
+```r
+doorbell::router() |>
+  doorbell::route_get("/health", "ok") |>
+  route_app("/", counter) |>
+  route_app("/users/{id}", \(id) user_page(id)) |>
+  doorbell::serve(port = 8080)
+```
+
+## Examples
+
+The package contains four apps: `counter.R`, `todo.R`, `dashboard.R` and `basecoat.R`.
+
+```r
+source(system.file("examples", "todo.R", package = "chime"))
+```
+
+## Limits
+
+- One R process stores the signals.
+  Behind a load balancer, send each visitor to the same process.
+- R renders one page at a time.
+  Use promises for anything that waits, such as a request to another server.
+- An app needs JavaScript in the browser.
+  Without it, visitors see the first HTML and cannot interact with it.
+- doorbell runs no middleware for WebSockets.
+  Check the user in the function you pass to `route_app()`.

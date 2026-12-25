@@ -1,0 +1,179 @@
+---
+name: chime
+description: Build reactive web pages in R with the chime package. Use when code calls library(chime), or when someone wants a Leptos-style or Solid-style UI in R with signals, memos, effects, resources, suspense, and components that return views.
+---
+
+# Build apps with chime
+
+chime renders pages in R and sends the browser patches over a WebSocket.
+A component is a function that returns a view.
+chime runs it once, and later runs only its slots.
+
+```r
+library(chime)
+library(htmltools)
+
+counter <- function(start = 0) {
+  count <- signal(start)
+  view(
+    tags$button(on_click = \() set(count, count() + 1), "Add one"),
+    tags$p("Count: ", count)
+  )
+}
+
+run_app(counter, title = "Counter")
+```
+
+## Rules
+
+1. Read a reactive value by calling it: `count()`.
+   Write it with `set(count, 1)` or `update(count, \(n) n + 1)`.
+2. Wrap every read in the markup in a function: `\() count() * 2`.
+   A bare `count() * 2` runs once and never changes.
+   A reactive value on its own (`count`) is a slot too.
+3. Create signals, memos, and resources in the component body.
+   A slot that creates them starts over on each run.
+4. Compute with `memo()`.
+   Use `effect()` only for work outside the graph, such as files and logs.
+   Do not set a signal in an effect when a memo can compute it.
+5. Give `each()` a `key` when rows can move or disappear.
+6. Load data in `resource()` or `action()`, with a function that returns a promise.
+   chime does not move R code to another process.
+   A slow handler stops every visitor.
+7. Never pass user input to `htmltools::HTML()`.
+
+## Markup
+
+```r
+tags$div(class = \() if (active()) "active")        # attribute slot, NULL removes it
+tags$button(disabled = \() !is_valid(), "Save")      # TRUE adds it, FALSE removes it
+tags$input(bind_value = name)                        # two-way, text or number
+tags$input(type = "checkbox", bind_checked = agreed)
+tags$select(bind_value = plan, tags$option("free"), tags$option("team"))
+```
+
+`bind_value` returns a number when the signal contains a number.
+Text that is not a number becomes `NA`.
+
+## Events
+
+Name an attribute `on_` and the event.
+The function takes no argument or one, a list with `type`, `value`, `checked`, `key`, `form`, `data`, and the modifier keys.
+
+```r
+tags$form(on_submit = \(event) save(event$form$email), tags$input(name = "email"))
+tags$input(on_keydown = \(event) if (event$key == "Enter") search())
+tags$input(on_input = debounce(\(event) set(query, event$value), 300))
+tags$a(href = "#", on_click = prevent_default(\() open()))
+```
+
+`on_submit` always prevents the page load.
+Check event values on the server, because a browser can send anything.
+The signals of a handler change in one batch.
+On an input with `bind_value`, other handlers read the new value of the signal.
+Write `on_click`, not `onclick`.
+`on_focus`, `on_blur`, and `on_mouseenter` ignore the elements inside this one.
+Use `on_focusin`, `on_focusout`, and `on_mouseover` for those.
+
+## Conditions and lists
+
+```r
+show(\() count() > 5, tags$p("Many"), fallback = tags$p("Few"))
+
+tags$ul(each(todos, \(todo) tags$li(todo$text), key = \(todo) todo$id))
+```
+
+- Pass `show()` a function as content when it needs the condition: `\() tags$p(user()$name)`.
+- `items` can be a list, a vector, or a data frame.
+  A row of a data frame arrives as a list.
+- In a table, write `tags$tbody(each(...))`.
+  Browsers move rows that are directly in `tags$table()`, so chime rejects them.
+- `row` receives a plain value. chime calls it again when that item changes, so keep signals that must survive outside the row.
+
+## Data
+
+```r
+users <- resource(\() read_users(team()))
+
+suspense(
+  tags$ul(each(users, \(user) tags$li(user$name), key = \(user) user$id)),
+  fallback = "Loading..."
+)
+```
+
+- `resource()` follows only what `fetch` reads before it returns.
+  Read signals before the first `promises::then()`.
+  Call `on_cleanup()` in `fetch` to stop older work.
+- Reading `users()` before the value arrives stops the slot.
+  Do not test for `NULL`.
+- Read a resource inside a slot.
+  Before the value arrives, a read in the component body is an error, and the visitor gets a 500 response.
+- `transition()` keeps old content while chime loads new data.
+  Its `pending` signal is `TRUE` in the meantime.
+- `refetch(users)` loads again.
+  `set(users, value)` replaces the value until the next fetch.
+
+```r
+save <- action(\(name) write_user(name))
+
+tags$button(on_click = \() dispatch(save, name()), disabled = \() is_pending(save), "Save")
+show(\() !is.null(get_error(save)), \() tags$p(conditionMessage(get_error(save))))
+```
+
+Wrap parts that can fail.
+
+```r
+error_boundary(
+  \() user_table(),
+  fallback = \(error, retry) tags$button(on_click = retry, "Try again")
+)
+```
+
+## Shared state
+
+- A signal in a component belongs to one browser tab.
+- A signal at the top level of the script belongs to all visitors.
+- `provide_context("theme", signal("dark"))` passes a value to everything that runs later in the same page or slot.
+  `use_context("theme")` reads it in the body of a component.
+- An environment or R6 object that changes in place notifies nobody.
+  Use `signal(x, equal = \(old, new) FALSE)`.
+- `on_cleanup()` runs code when the component, slot, or effect ends.
+
+## Serve
+
+```r
+doorbell::router() |>
+  route_app("/", home, title = "Home", head = tags$link(rel = "stylesheet", href = "/app.css")) |>
+  route_app("/users/{id}", \(id, req) user_page(id)) |>
+  doorbell::serve(port = 8080)
+```
+
+The app function runs once per visit and can name `req`, `params`, `query`, and path parameters.
+`route_app()` rejects other arguments that have no default.
+doorbell runs no middleware for WebSockets, so check the user with `req` in the app function.
+
+## Test
+
+```r
+test_that("the counter starts at its value", {
+  expect_match(render_html(counter(3)), "Count: 3")
+})
+
+test_that("a total follows the prices", {
+  prices <- signal(c(1, 2))
+  root <- create_root(\() memo(\() sum(prices())))
+  set(prices, c(1, 2, 3))
+  expect_equal(root@value(), 6)
+  dispose(root)
+})
+```
+
+## Mistakes
+
+| Symptom | Cause |
+| --- | --- |
+| The page never updates | A read outside a function: `tags$p(paste(count()))`. Write `\() paste(count())`. |
+| An input loses its text | Its component runs inside a slot that reads the input's own signal. Move the input out of the slot. |
+| `suspense()` never leaves its fallback | A slot creates the resource. Create it in the component body. |
+| "An effect keeps changing a value it reads" | An effect sets a signal it follows. Use `memo()`, or read with `peek()`. |
+| "This value was disposed of" | Code kept a signal from a page, slot, or effect that ended. |

@@ -1,0 +1,80 @@
+# A page without a browser. `act()` sends an event, and `patches()` returns the
+# ops sent since the last call.
+new_test_page <- function(content, env = parent.frame()) {
+  page <- new_page(base = "_chime/")
+  read <- 0
+  body <- open_page(page, content)
+  withr::defer(close_page(page), envir = env)
+  list(
+    page = page,
+    body = body,
+    act = function(handler, ..., type = "click", seq = page$seq) {
+      receive_message(
+        page,
+        list(
+          type = "event",
+          seq = seq,
+          handler = paste0(handler, ":", type),
+          event = list(type = type, ...)
+        )
+      )
+    },
+    patches = function() {
+      new <- page$sent[as.numeric(names(page$sent)) > read]
+      read <<- page$seq
+      unlist(
+        lapply(new, function(text) {
+          ops <- yyjsonr::read_json_str(text, arr_of_arrs_to_matrix = FALSE)[[
+            2L
+          ]]
+          lapply(ops, as.list)
+        }),
+        recursive = FALSE,
+        use.names = FALSE
+      )
+    }
+  )
+}
+
+run_until <- function(done, timeout = 5) {
+  end <- Sys.time() + timeout
+  while (!done() && Sys.time() < end) {
+    later::run_now(0.02)
+  }
+  done()
+}
+
+run_all <- function() {
+  while (!later::loop_empty()) {
+    later::run_now(1)
+  }
+}
+
+# A promise the test resolves by hand.
+new_deferred <- function() {
+  out <- new.env()
+  out$promise <- promises::promise(function(resolve, reject) {
+    out$resolve <- resolve
+    out$reject <- reject
+  })
+  out
+}
+
+settle_promises <- function() {
+  for (i in 1:5) {
+    later::run_now()
+  }
+}
+
+# Rust hides messages from testthat, so collect what chime logs instead.
+local_log <- function(env = parent.frame()) {
+  out <- new.env()
+  out$text <- character()
+  testthat::local_mocked_bindings(
+    log_error = function(cnd, where) {
+      out$text <- c(out$text, conditionMessage(cnd))
+    },
+    .env = env
+  )
+  out
+}

@@ -1,0 +1,61 @@
+Package: chime
+Title: Reactive User Interfaces from the Server
+Version: 0.1.0
+Authors@R:
+    person("Josiah", "Parry", , "josiah@ricochet.rs", role = c("aut", "cre", "cph"))
+Description: Builds web pages from signals, memos, effects, and resources. A
+    component is a function that returns a view, and a function inside a view
+    is a slot. When a value changes, 'chime' renders the slots that read it
+    and sends each browser the difference over a WebSocket. Binds the
+    'reactive_graph' crate from the 'Leptos' framework and serves pages with
+    'doorbell'.
+License: MIT + file LICENSE
+URL: https://josiahparry.github.io/chime/, https://github.com/JosiahParry/chime
+BugReports: https://github.com/JosiahParry/chime/issues
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/rextendr/version: 0.5.0
+Config/testthat/edition: 3
+SystemRequirements: Cargo (Rust's package manager), rustc >= 1.88.0, xz
+Depends:
+    R (>= 4.2)
+Imports:
+    cli,
+    doorbell,
+    htmltools (>= 0.5.4),
+    later,
+    openssl,
+    promises,
+    rlang (>= 1.1.0),
+    S7 (>= 0.2.0),
+    stats,
+    utils,
+    yyjsonr
+Suggests:
+    basecoat,
+    curl,
+    testthat (>= 3.0.0),
+    websocket,
+    withr
+Remotes:
+    JosiahParry/basecoat,
+    JosiahParry/doorbell
+Config/roxygen2/version: 8.1.0
+Collate: 
+    'aaa-classes.R'
+    'app.R'
+    'view.R'
+    'blocks.R'
+    'chime-package.R'
+    'effect.R'
+    'events.R'
+    'extendr-wrappers.R'
+    'graph.R'
+    'import-standalone-obj-type.R'
+    'import-standalone-types-check.R'
+    'memo.R'
+    'owner.R'
+    'page.R'
+    'render.R'
+    'signal.R'
+    'resource.R'

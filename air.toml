@@ -1,0 +1,2 @@
+[format]
+exclude = ["R/import-standalone-*.R", "R/extendr-wrappers.R"]

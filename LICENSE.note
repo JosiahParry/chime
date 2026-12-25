@@ -1,0 +1,375 @@
+The binary compiled from the source code of this package contains the following Rust crates:
+
+
+-------------------------------------------------------------
+
+Name:        any_spawner
+Repository:  https://github.com/leptos-rs/leptos
+Authors:     Greg Johnston
+License:     MIT
+
+-------------------------------------------------------------
+
+Name:        async-lock
+Repository:  https://github.com/smol-rs/async-lock
+Authors:     Stjepan Glavina
+License:     Apache-2.0 OR MIT
+
+-------------------------------------------------------------
+
+Name:        bumpalo
+Repository:  https://github.com/fitzgen/bumpalo
+Authors:     Nick Fitzgerald
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        cfg-if
+Repository:  https://github.com/rust-lang/cfg-if
+Authors:     Alex Crichton
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        equivalent
+Repository:  https://github.com/indexmap-rs/equivalent
+Authors:     
+License:     Apache-2.0 OR MIT
+
+-------------------------------------------------------------
+
+Name:        event-listener
+Repository:  https://github.com/smol-rs/event-listener
+Authors:     Stjepan Glavina, John Nunley
+License:     Apache-2.0 OR MIT
+
+-------------------------------------------------------------
+
+Name:        event-listener-strategy
+Repository:  https://github.com/smol-rs/event-listener-strategy
+Authors:     John Nunley
+License:     Apache-2.0 OR MIT
+
+-------------------------------------------------------------
+
+Name:        extendr-api
+Repository:  https://github.com/extendr/extendr
+Authors:     
+License:     MIT
+
+-------------------------------------------------------------
+
+Name:        extendr-ffi
+Repository:  https://github.com/extendr/extendr
+Authors:     
+License:     MIT
+
+-------------------------------------------------------------
+
+Name:        extendr-macros
+Repository:  https://github.com/extendr/extendr
+Authors:     
+License:     MIT
+
+-------------------------------------------------------------
+
+Name:        futures
+Repository:  https://github.com/rust-lang/futures-rs
+Authors:     
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        futures-channel
+Repository:  https://github.com/rust-lang/futures-rs
+Authors:     
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        futures-core
+Repository:  https://github.com/rust-lang/futures-rs
+Authors:     
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        futures-executor
+Repository:  https://github.com/rust-lang/futures-rs
+Authors:     
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        futures-io
+Repository:  https://github.com/rust-lang/futures-rs
+Authors:     
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        futures-macro
+Repository:  https://github.com/rust-lang/futures-rs
+Authors:     
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        futures-sink
+Repository:  https://github.com/rust-lang/futures-rs
+Authors:     
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        futures-task
+Repository:  https://github.com/rust-lang/futures-rs
+Authors:     
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        futures-util
+Repository:  https://github.com/rust-lang/futures-rs
+Authors:     
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        guardian
+Repository:  https://github.com/jonhoo/guardian.git
+Authors:     Jon Gjengset
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        hashbrown
+Repository:  https://github.com/rust-lang/hashbrown
+Authors:     
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        indexmap
+Repository:  https://github.com/indexmap-rs/indexmap
+Authors:     
+License:     Apache-2.0 OR MIT
+
+-------------------------------------------------------------
+
+Name:        js-sys
+Repository:  https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys
+Authors:     The wasm-bindgen Developers
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        lazy_static
+Repository:  https://github.com/rust-lang-nursery/lazy-static.rs
+Authors:     Marvin Löbel
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        memchr
+Repository:  https://github.com/BurntSushi/memchr
+Authors:     Andrew Gallant, bluss
+License:     Unlicense OR MIT
+
+-------------------------------------------------------------
+
+Name:        once_cell
+Repository:  https://github.com/matklad/once_cell
+Authors:     Aleksey Kladov
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        or_poisoned
+Repository:  https://github.com/leptos-rs/leptos
+Authors:     Greg Johnston
+License:     MIT
+
+-------------------------------------------------------------
+
+Name:        parking
+Repository:  https://github.com/smol-rs/parking
+Authors:     Stjepan Glavina, The Rust Project Developers
+License:     Apache-2.0 OR MIT
+
+-------------------------------------------------------------
+
+Name:        paste
+Repository:  https://github.com/dtolnay/paste
+Authors:     David Tolnay
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        pin-project-lite
+Repository:  https://github.com/taiki-e/pin-project-lite
+Authors:     
+License:     Apache-2.0 OR MIT
+
+-------------------------------------------------------------
+
+Name:        proc-macro2
+Repository:  https://github.com/dtolnay/proc-macro2
+Authors:     David Tolnay, Alex Crichton
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        quote
+Repository:  https://github.com/dtolnay/quote
+Authors:     David Tolnay
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        reactive_graph
+Repository:  https://github.com/leptos-rs/leptos
+Authors:     Greg Johnston
+License:     MIT
+
+-------------------------------------------------------------
+
+Name:        readonly
+Repository:  https://github.com/dtolnay/readonly
+Authors:     David Tolnay
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        rustc-hash
+Repository:  https://github.com/rust-lang/rustc-hash
+Authors:     The Rust Project Developers
+License:     Apache-2.0 OR MIT
+
+-------------------------------------------------------------
+
+Name:        rustc_version
+Repository:  https://github.com/djc/rustc-version-rs
+Authors:     
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        rustversion
+Repository:  https://github.com/dtolnay/rustversion
+Authors:     David Tolnay
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        semver
+Repository:  https://github.com/dtolnay/semver
+Authors:     David Tolnay
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        send_wrapper
+Repository:  https://github.com/thk1/send_wrapper
+Authors:     Thomas Keh
+License:     MIT/Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        slab
+Repository:  https://github.com/tokio-rs/slab
+Authors:     Carl Lerche
+License:     MIT
+
+-------------------------------------------------------------
+
+Name:        slotmap
+Repository:  https://github.com/orlp/slotmap
+Authors:     Orson Peters
+License:     Zlib
+
+-------------------------------------------------------------
+
+Name:        syn
+Repository:  https://github.com/dtolnay/syn
+Authors:     David Tolnay
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        syn
+Repository:  https://github.com/dtolnay/syn
+Authors:     David Tolnay
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        thiserror
+Repository:  https://github.com/dtolnay/thiserror
+Authors:     David Tolnay
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        thiserror-impl
+Repository:  https://github.com/dtolnay/thiserror
+Authors:     David Tolnay
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        tokio
+Repository:  https://github.com/tokio-rs/tokio
+Authors:     Tokio Contributors
+License:     MIT
+
+-------------------------------------------------------------
+
+Name:        unicode-ident
+Repository:  https://github.com/dtolnay/unicode-ident
+Authors:     David Tolnay
+License:     (MIT OR Apache-2.0) AND Unicode-3.0
+
+-------------------------------------------------------------
+
+Name:        version_check
+Repository:  https://github.com/SergioBenitez/version_check
+Authors:     Sergio Benitez
+License:     MIT/Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        wasm-bindgen
+Repository:  https://github.com/wasm-bindgen/wasm-bindgen
+Authors:     The wasm-bindgen Developers
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        wasm-bindgen-macro
+Repository:  https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro
+Authors:     The wasm-bindgen Developers
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        wasm-bindgen-macro-support
+Repository:  https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/macro-support
+Authors:     The wasm-bindgen Developers
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        wasm-bindgen-shared
+Repository:  https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/shared
+Authors:     The wasm-bindgen Developers
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        web-sys
+Repository:  https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys
+Authors:     The wasm-bindgen Developers
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------

@@ -1,0 +1,52 @@
+url: https://josiahparry.github.io/chime/
+
+template:
+  bootstrap: 5
+  light-switch: true
+
+home:
+  title: "chime: reactive web pages from R"
+  description: >
+    Build web pages from signals, memos, effects, and resources. Components
+    return views, and chime sends the browser only what changed.
+
+reference:
+  - title: Reactive values
+    desc: State, and values computed from it.
+    contents:
+      - signal
+      - set
+      - memo
+      - effect
+      - batch
+      - peek
+  - title: Views
+    desc: Components return views. A function in a view is a slot.
+    contents:
+      - view
+      - show
+      - each
+      - prevent_default
+      - render_html
+  - title: Loading and errors
+    desc: Data that arrives later, and what the page shows meanwhile.
+    contents:
+      - resource
+      - suspense
+      - action
+      - is_pending
+      - error_boundary
+  - title: Owners
+    desc: When reactive values start and end.
+    contents:
+      - create_root
+      - on_cleanup
+      - dispose
+      - provide_context
+  - title: Serving
+    desc: Pages on a doorbell router.
+    contents:
+      - route_app
+  - title: Package
+    contents:
+      - chime-package

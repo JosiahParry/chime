@@ -1,0 +1,20 @@
+[package]
+name = 'chime'
+publish = false
+version = '0.1.0'
+edition = '2021'
+rust-version = '1.88'
+
+[lib]
+crate-type = [ 'staticlib' ]
+name = 'chime'
+
+[dependencies]
+extendr-api = { git = 'https://github.com/extendr/extendr' }
+indexmap = '2'
+reactive_graph = '0.2.16'
+send_wrapper = '0.6'
+
+[profile.release]
+lto = true
+codegen-units = 1

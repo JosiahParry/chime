@@ -1,0 +1,14 @@
+^\.DS_Store$
+^\.github$
+^_pkgdown\.yml$
+^cran-comments\.md$
+^dev$
+^docs$
+^justfile$
+^pkgdown$
+^src/\.cargo$
+^src/Makevars$
+^src/Makevars\.win$
+^src/rust/target$
+^src/rust/vendor$
+^air\.toml$

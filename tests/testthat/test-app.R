@@ -1,0 +1,348 @@
+library(htmltools)
+
+# A server and an HTTP client share one R process, so requests run while
+# later handles events.
+local_server <- function(router, env = parent.frame()) {
+  server <- doorbell::serve(router, port = 0, block = FALSE)
+  withr::defer(server$stop(), envir = env)
+  server$url()
+}
+
+fetch <- function(url) {
+  out <- NULL
+  promises::then(
+    promises::promise(function(resolve, reject) {
+      curl::curl_fetch_multi(url, done = resolve, fail = reject)
+    }),
+    function(value) out <<- value
+  )
+  run_until(function() {
+    curl::multi_run(timeout = 0.01, poll = TRUE)
+    !is.null(out)
+  })
+  out$text <- rawToChar(out$content)
+  Encoding(out$text) <- "UTF-8"
+  out
+}
+
+# Speaks the protocol of inst/www/chime.js.
+open_client <- function(url, page, origin = NULL, env = parent.frame()) {
+  headers <- if (!is.null(origin)) list(Origin = origin)
+  client <- new.env()
+  client$messages <- list()
+  client$closed <- FALSE
+  client$socket <- websocket::WebSocket$new(
+    paste0(sub("^http", "ws", url), "/_chime/socket"),
+    headers = headers
+  )
+  client$socket$onMessage(function(event) {
+    client$messages[[length(client$messages) + 1L]] <- event$data
+  })
+  client$socket$onClose(function(event) client$closed <- TRUE)
+  client$send <- function(...) {
+    client$socket$send(yyjsonr::write_json_str(list(...), auto_unbox = TRUE))
+  }
+  client$wait <- function(n) run_until(function() length(client$messages) >= n)
+  opened <- FALSE
+  client$socket$onOpen(function(event) {
+    opened <<- TRUE
+    client$send(type = "hello", page = page, seq = 0)
+  })
+  # The server may be closing it already.
+  withr::defer(try(client$socket$close(), silent = TRUE), envir = env)
+  run_until(function() opened || client$closed)
+  client
+}
+
+page_token <- function(html) {
+  sub("^.*data-chime-page=\"([0-9a-f]+)\".*$", "\\1", html)
+}
+
+skip_if_no_client <- function() {
+  skip_if_not_installed("websocket")
+  skip_if_not_installed("curl")
+  skip_on_cran()
+}
+
+counter <- function(start = "0") {
+  count <- signal(as.numeric(start))
+  view(
+    tags$button(on_click = \() set(count, count() + 1), "Add"),
+    tags$p(count)
+  )
+}
+
+test_that("a click travels to R and its patch travels back", {
+  skip_if_no_client()
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/health", "ok") |>
+      route_app("/", counter, title = "Count <1>")
+  )
+
+  expect_identical(fetch(paste0(url, "/health"))$text, "ok")
+  page <- fetch(url)
+  expect_identical(page$status_code, 200L)
+  expect_match(page$text, "<title>Count &lt;1&gt;</title>", fixed = TRUE)
+  expect_match(page$text, "<p><!--c:2-->0<!--/c:2--></p>", fixed = TRUE)
+  expect_match(fetch(paste0(url, "/_chime/chime.js"))$text, "use strict")
+
+  token <- page_token(page$text)
+  client <- open_client(url, token)
+  client$send(
+    type = "event",
+    seq = 0,
+    handler = "1:click",
+    event = list(type = "click")
+  )
+  expect_true(client$wait(1))
+  expect_identical(client$messages[[1]], "[1.0,[[\"h\",\"2\",\"1\"]],0.0]")
+
+  # A second tab has its own signals.
+  other <- page_token(fetch(url)$text)
+  expect_false(identical(other, token))
+  expect_no_match(render_html(the$pages[[other]]$id), token)
+})
+
+test_that("a browser that reconnects receives what it missed", {
+  skip_if_no_client()
+  shared <- signal("a")
+  url <- local_server(route_app(doorbell::router(), "/", \() tags$p(shared)))
+  token <- page_token(fetch(url)$text)
+
+  first <- open_client(url, token)
+  expect_true(run_until(\() !is.null(the$pages[[token]]$socket)))
+  first$socket$close()
+  expect_true(run_until(\() is.null(the$pages[[token]]$socket)))
+  set(shared, "b")
+
+  second <- open_client(url, token)
+  expect_true(second$wait(1))
+  expect_match(second$messages[[1]], "\"b\"")
+})
+
+test_that("a page ends when its browser stays away", {
+  skip_if_no_client()
+  withr::local_options(chime.grace_seconds = 0.1)
+  ended <- FALSE
+  url <- local_server(route_app(doorbell::router(), "/", \() {
+    on_cleanup(\() ended <<- TRUE)
+    "hi"
+  }))
+  token <- page_token(fetch(url)$text)
+  expect_true(run_until(\() ended))
+  expect_null(the$pages[[token]])
+
+  client <- open_client(url, token)
+  expect_true(client$wait(1))
+  expect_identical(client$messages[[1]], "{\"gone\":true}")
+})
+
+test_that("the socket rejects other origins, bad ids and bad messages", {
+  skip_if_no_client()
+  url <- local_server(route_app(doorbell::router(), "/", counter))
+  token <- page_token(fetch(url)$text)
+
+  evil <- open_client(url, token, origin = "https://evil.example")
+  expect_true(run_until(\() evil$closed))
+  expect_null(the$pages[[token]]$socket)
+
+  same <- open_client(url, token, origin = url)
+  expect_true(run_until(\() !is.null(the$pages[[token]]$socket)))
+  same$socket$send("{not json")
+  expect_true(run_until(\() same$closed))
+
+  expect_null(read_message(FALSE, strrep("a", max_message() + 1)))
+  expect_null(read_message(TRUE, raw(3)))
+  expect_null(read_message(FALSE, "{\"type\":\"hello\"}"))
+})
+
+test_that("an app receives path parameters and works below another router", {
+  skip_if_no_client()
+  user <- \(id, query) tags$p("user ", id, query$tab)
+  inner <- route_app(doorbell::router(), "/users/{id}", user)
+  url <- local_server(doorbell::router() |> doorbell::mount("/admin", inner))
+  page <- fetch(paste0(url, "/admin/users/7?tab=x"))
+  expect_match(page$text, "<p>user 7x</p>", fixed = TRUE)
+  expect_match(page$text, "src=\"./7/_chime/chime.js", fixed = TRUE)
+  expect_identical(
+    fetch(paste0(url, "/admin/users/7/_chime/chime.js"))$status_code,
+    200L
+  )
+})
+
+test_that("a visitor over the limit gets a 503", {
+  skip_if_no_client()
+  withr::local_options(chime.max_pages = 0)
+  url <- local_server(route_app(doorbell::router(), "/", counter))
+  expect_identical(fetch(url)$status_code, 503L)
+})
+
+test_that("chime serves HTML dependencies and nothing beside them", {
+  skip_if_no_client()
+  dir <- withr::local_tempdir()
+  dir.create(file.path(dir, "lib"))
+  writeLines("body{}", file.path(dir, "lib", "a.css"))
+  writeLines("secret", file.path(dir, "secret.txt"))
+  dependency <- htmlDependency(
+    "demo",
+    "1.0",
+    file.path(dir, "lib"),
+    stylesheet = "a.css",
+    all_files = FALSE
+  )
+  url <- local_server(route_app(doorbell::router(), "/", \() {
+    attachDependencies(tags$p("x"), dependency)
+  }))
+
+  expect_match(fetch(url)$text, "_chime/lib/demo-1.0/a.css")
+  expect_match(fetch(paste0(url, "/_chime/lib/demo-1.0/a.css"))$text, "body")
+  bad <- fetch(paste0(url, "/_chime/lib/demo-1.0/%2e%2e%2fsecret.txt"))
+  expect_no_match(bad$text, "secret")
+  expect_identical(serve_library("demo-1.0", "../secret.txt")$status, 404L)
+  expect_identical(serve_library("other", "a.css")$status, 404L)
+})
+
+test_that("a new dependency loads in an open page", {
+  dependency <- htmlDependency(
+    "late",
+    "1.0",
+    c(href = "https://example.com"),
+    script = "a.js"
+  )
+  on <- signal(FALSE)
+  t <- new_test_page(\() {
+    show(on, \() attachDependencies(tags$p("x"), dependency))
+  })
+  set(on, TRUE)
+  ops <- t$patches()
+  expect_identical(vapply(ops, `[[`, "", 1), c("d", "h"))
+})
+
+test_that("origins compare without case or scheme", {
+  expect_true(is_allowed_origin(NULL, "a.com", character()))
+  expect_true(is_allowed_origin("https://A.com", "a.com", character()))
+  expect_false(is_allowed_origin(
+    "https://a.com.evil.com",
+    "a.com",
+    character()
+  ))
+  expect_false(is_allowed_origin("null", "a.com", character()))
+  expect_true(is_allowed_origin("https://b.com", "a.com", "https://b.com"))
+})
+
+test_that("a page that falls too far behind closes", {
+  withr::local_options(chime.max_backlog_bytes = 50)
+  x <- signal("a")
+  t <- new_test_page(\() tags$p(x))
+  # One patch of any size is fine, even before the socket connects.
+  set(x, strrep("b", 100))
+  expect_identical(the$pages[[t$page$id]], t$page)
+  expect_snapshot(set(x, strrep("c", 100)))
+  expect_null(the$pages[[t$page$id]])
+})
+
+test_that("a connected browser that confirms nothing loses its page", {
+  withr::local_options(chime.max_backlog_bytes = 50)
+  x <- signal("a")
+  t <- new_test_page(\() tags$p(x))
+  sent <- 0
+  t$page$socket <- list(
+    send = function(text) sent <<- sent + 1,
+    close = function(...) NULL
+  )
+  # One large patch is fine.
+  set(x, strrep("b", 5000))
+  expect_equal(sent, 1)
+  expect_identical(the$pages[[t$page$id]], t$page)
+
+  expect_message(set(x, strrep("c", 5000)), "did not confirm")
+  expect_null(the$pages[[t$page$id]])
+})
+
+test_that("a page ends when its connected browser goes silent", {
+  withr::local_options(chime.silent_seconds = 0.2)
+  t <- new_test_page(\() "hi")
+  t$page$socket <- list(send = \(text) NULL, close = \(...) NULL)
+  t$page$heard <- now()
+  watch_page(t$page)
+  later::later(\() receive_message(t$page, list(type = "ping", seq = 0)), 0.1)
+
+  started <- now()
+  expect_true(run_until(\() is.null(the$pages[[t$page$id]])))
+  expect_gte(now() - started, 0.28)
+})
+
+test_that("a resource read in the component body gives a 500", {
+  skip_if_no_client()
+  app <- \() {
+    data <- resource(\() new_deferred()$promise)
+    tags$p(data())
+  }
+  router <- doorbell::router() |>
+    doorbell::route_get("/health", "ok") |>
+    route_app("/", app)
+  url <- local_server(router)
+  pages <- length(the$pages)
+  expect_message(page <- fetch(url), "still loading")
+  expect_identical(page$status_code, 500L)
+  expect_length(the$pages, pages)
+  expect_identical(fetch(paste0(url, "/health"))$text, "ok")
+})
+
+test_that("deep JSON never reaches the parser", {
+  deep <- paste0(strrep("[", 4e5), strrep("]", 4e5))
+  expect_null(read_message(FALSE, deep))
+  wrapped <- "{\"type\":\"ping\",\"seq\":0,\"x\":%s}"
+  expect_null(read_message(FALSE, sprintf(wrapped, deep)))
+  # Brackets in a string are text.
+  text <- paste0("\"\\\"", strrep("[", 1000), "\"")
+  expect_type(read_message(FALSE, sprintf(wrapped, text)), "list")
+})
+
+test_that("a socket must say hello first, and soon", {
+  skip_if_no_client()
+  local_mocked_bindings(hello_seconds = \() 0.3)
+  url <- local_server(route_app(doorbell::router(), "/", counter))
+  token <- page_token(fetch(url)$text)
+
+  connect <- function(first = NULL) {
+    out <- new.env()
+    out$closed <- FALSE
+    socket <- websocket::WebSocket$new(
+      paste0(sub("^http", "ws", url), "/_chime/socket")
+    )
+    socket$onOpen(\(event) if (!is.null(first)) socket$send(first))
+    socket$onClose(\(event) out$closed <- TRUE)
+    out
+  }
+  silent <- connect()
+  long <- connect(strrep(" ", 2000))
+  good <- open_client(url, token)
+  expect_true(run_until(\() silent$closed && long$closed))
+  expect_false(good$closed)
+})
+
+test_that("a new visitor replaces the oldest page without a browser", {
+  withr::defer(lapply(list_pages(), close_page))
+  lapply(list_pages(), close_page)
+  withr::local_options(chime.max_pages = 2)
+  first <- new_test_page(\() "a")$page
+  second <- new_test_page(\() "b")$page
+  first$connected <- TRUE
+  expect_true(make_room())
+  expect_null(the$pages[[second$id]])
+  third <- new_test_page(\() "c")$page
+  third$connected <- TRUE
+  expect_false(make_room())
+  expect_length(the$pages, 2)
+})
+
+test_that("route_app() rejects an argument it cannot fill", {
+  expect_snapshot(error = TRUE, {
+    route_app(doorbell::router(), "/users/{id}", \(user_id) user_id)
+  })
+  expect_no_error(
+    route_app(doorbell::router(), "/f/{*rest}", \(rest, req, n = 1, ...) n)
+  )
+})
