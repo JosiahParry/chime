@@ -180,9 +180,9 @@ large <- function() {
 }
 
 server <- doorbell::router() |>
-  route_app("/", app) |>
-  route_app("/split", split) |>
-  route_app("/large", large) |>
+  doorbell::route_get("/", app) |>
+  doorbell::route_get("/split", split) |>
+  doorbell::route_get("/large", large) |>
   doorbell::serve(port = 0, block = FALSE)
 cat("URL:", server$url(), "\n")
 while (TRUE) {

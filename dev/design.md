@@ -23,7 +23,7 @@
 | Waiting | Reading an unloaded resource stops the slot | No `NULL` checks in components. The condition is not an error, so `try()` does not catch it. |
 | `await()` helper | Left out | `suspense(\() f(x()))` is as short, and coro exports the name. |
 | Values never echoed | A binding skips the value the browser sent | The cursor stays in place while someone types. |
-| Sign-in | doorbell's hooks and provided values | One guard covers the page and its socket. chime adds only `reload_pages()`. |
+| Sign-in | doorbell's hooks and context values | One guard covers the page and its socket. chime adds only `reload_pages()`. |
 
 ## Owners
 
@@ -114,10 +114,11 @@ chime therefore stores the message after which each handler is visible, and runs
   `htmltools::HTML()` is the only way around it.
 - URLs that start with `javascript:` become `#`.
 - An event can only name a handler that the page rendered.
-- The socket accepts the page's own host, and those in the `origins` argument of `route_app()`.
+- The socket accepts the page's own host, and those in the option `chime.origins`.
   `doorbell::route_websocket(origins = )` compares with a fixed list, and chime learns its host from each request.
-- A socket passes the same `on_request()` hooks as its page, on the first connection and on every later one.
-  A refused socket makes the browser load the page again, which shows the sign-in page.
+- Every server answers `/_chime`, without the hooks of the app.
+  When a browser names its page, chime runs the `on_request()` hooks of that page's route, on the first connection and on every later one.
+  A refusal makes the browser load the page again, which shows the sign-in page.
 - An open socket outlives a sign-out until `reload_pages()` closes it.
 - A socket that does not send `hello` in five seconds closes, and `hello` can have 1000 bytes.
 - chime rejects JSON with more than 32 levels before yyjsonr reads it.

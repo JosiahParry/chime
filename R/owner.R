@@ -26,6 +26,7 @@ NULL
 #' dispose(root)
 create_root <- function(fn) {
   check_function(fn)
+  open_visit()
   scope <- scope_create()
   done <- FALSE
   on.exit(if (!done) scope_dispose(scope))
@@ -62,6 +63,7 @@ method(dispose, Root) <- function(x) {
 #' dispose(watcher)
 on_cleanup <- function(fn) {
   check_function(fn)
+  open_visit()
   cleanup_add(function() {
     tryCatch(fn(), error = function(cnd) log_error(cnd, "on_cleanup()"))
     NULL
@@ -73,7 +75,7 @@ on_cleanup <- function(fn) {
 #'
 #' `provide_context()` makes a value available to the code that runs after it in
 #' the same page, slot, or effect. `use_context()` finds the nearest value, and
-#' then looks in those from [doorbell::provide()].
+#' then looks in those from [doorbell::add_context()].
 #'
 #' @param key String. The name of the value.
 #' @param value Any R object, often a [signal()].
@@ -107,6 +109,7 @@ on_cleanup <- function(fn) {
 provide_context <- function(key, value) {
   check_string(key, allow_empty = FALSE)
   # A list keeps a `NULL` value apart from a missing key.
+  open_visit()
   context_provide(key, list(value))
   invisible(value)
 }
@@ -115,15 +118,16 @@ provide_context <- function(key, value) {
 #' @export
 use_context <- function(key, default = NULL) {
   check_string(key, allow_empty = FALSE)
+  open_visit()
   found <- context_use(key)
   if (!is.null(found)) {
     return(found[[1L]])
   }
-  provided <- context_use("chime_provided")
-  if (is.null(provided)) {
+  context <- context_use("chime_router_context")
+  if (is.null(context)) {
     return(default)
   }
-  untrack(provided[[1L]](key, default))
+  untrack(context[[1L]](key, default))
 }
 
 log_error <- function(cnd, where) {

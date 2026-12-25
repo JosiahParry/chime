@@ -37,6 +37,12 @@ memo_dispose <- function(node) .Call(wrap__memo_dispose, node)
 
 root_enter <- function() .Call(wrap__root_enter)
 
+is_at_root <- function() .Call(wrap__is_at_root)
+
+scope_create_top <- function() .Call(wrap__scope_create_top)
+
+scope_enter <- function(scope) .Call(wrap__scope_enter, scope)
+
 scope_create <- function() .Call(wrap__scope_create)
 
 scope_open <- function(parent) .Call(wrap__scope_open, parent)

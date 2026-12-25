@@ -73,6 +73,25 @@ fn root_enter() {
     ROOT.0.set();
 }
 
+// Report whether new values would belong to the root.
+#[extendr]
+fn is_at_root() -> bool {
+    Owner::current().is_none_or(|owner| owner == ROOT.0)
+}
+
+// Create a scope in the root, whatever the current owner is.
+#[extendr]
+fn scope_create_top() -> ExternalPtr<Scope> {
+    Scope::new(&ROOT.0, &ROOT.1)
+}
+
+// Make a scope the current owner until scope_leave().
+#[extendr]
+fn scope_enter(scope: ExternalPtr<Scope>) -> Result<()> {
+    scope.inner()?.owner.set();
+    Ok(())
+}
+
 // Create a scope in the current owner.
 #[extendr]
 fn scope_create() -> ExternalPtr<Scope> {
@@ -134,6 +153,9 @@ fn context_use(key: &str) -> Robj {
 extendr_module! {
     mod scope;
     fn root_enter;
+    fn is_at_root;
+    fn scope_create_top;
+    fn scope_enter;
     fn scope_create;
     fn scope_open;
     fn scope_run;

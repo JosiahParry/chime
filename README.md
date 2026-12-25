@@ -94,15 +94,16 @@ chime does not move R code to another process, so slow R code still stops every 
 
 Put an `error_boundary()` around a part of the page that can fail.
 
-## Other routes
+## Pages and routes
 
-`route_app()` adds a page to a doorbell router.
+A page is a doorbell handler that returns HTML.
+If the HTML contains a signal, a function or an event handler, chime keeps the page connected to R.
 
 ```r
 doorbell::router() |>
   doorbell::route_get("/health", "ok") |>
-  route_app("/", counter) |>
-  route_app("/users/{id}", \(id) user_page(id)) |>
+  doorbell::route_get("/", counter) |>
+  doorbell::route_get("/users/{id}", \(id) user_page(id)) |>
   doorbell::serve(port = 8080)
 ```
 
@@ -123,4 +124,4 @@ source(system.file("examples", "todo.R", package = "chime"))
 - An app needs JavaScript in the browser.
   Without it, visitors see the first HTML and cannot interact with it.
 - A page checks the user when it opens and when it reconnects.
-  Call `reload_pages()` when a user signs out, as `?route_app` shows.
+  Call `reload_pages()` when a user signs out, as `?run_app` shows.

@@ -77,6 +77,7 @@ settle <- function() {
 # Run `fn` in a scope of its own. Whoever has the scope can end what `fn`
 # created before the owner ends, and nothing of it stays behind in the owner.
 open_scope <- function(fn) {
+  open_visit()
   scope <- scope_create()
   done <- FALSE
   on.exit(if (!done) scope_dispose(scope))

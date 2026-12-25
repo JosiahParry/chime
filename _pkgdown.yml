@@ -43,9 +43,9 @@ reference:
       - dispose
       - provide_context
   - title: Serving
-    desc: Pages on a doorbell router.
+    desc: Pages from doorbell routes.
     contents:
-      - route_app
+      - run_app
       - reload_pages
   - title: Package
     contents:

@@ -1,41 +1,41 @@
-#' Serve a reactive page
+#' Live pages
 #'
-#' `route_app()` adds a page to a doorbell router, next to its other routes.
+#' Return tags or a [view()] from a [doorbell::route_get()] handler. If they
+#' contain a signal, a function or an event handler, chime keeps the page
+#' connected to R. Other pages are plain HTML.
+#'
 #' `run_app()` serves one page on its own.
 #'
-#' @param router A `doorbell::router()`.
-#' @param path String. The path of the page. It can contain parameters, such as
-#'   `"/users/{id}"`.
-#' @param app Function. Returns a view. It receives the arguments it names, as
-#'   a [doorbell::route()] handler does: `req`, `params`, `query`, a parameter in
-#'   the path, or a value from [doorbell::provide()].
+#' @param app Function without arguments. Returns a view.
 #' @param title String. The title of the page.
 #' @param head Tags for the `<head>`, such as a stylesheet, or `NULL`.
-#' @param lang String. The language of the page.
-#' @param origins Character vector. Other origins, such as
-#'   `"https://example.com"`, whose pages may open a socket. chime always
-#'   accepts the host that serves the page.
-#' @param ... Arguments for `route_app()`.
 #' @param host,port,block Where to listen, and whether to block R. See
 #'   `doorbell::serve()`.
-#' @return `route_app()` returns the router. `run_app()` returns the doorbell
-#'   server, invisibly.
+#' @return The doorbell server, invisibly.
 #' @details
-#' chime calls `app` for every visit, so each browser tab has its own signals.
-#' The first response is complete HTML. The page then opens a WebSocket for
-#' events and patches.
+#' Load chime before you call `doorbell::serve()`.
+#'
+#' chime calls the handler for every visit, so each browser tab has its own
+#' signals. The first response is complete HTML. The page then opens a WebSocket
+#' for events and patches.
 #'
 #' When a tab closes, chime waits 30 seconds for it to return and then disposes
 #' of everything the page created.
 #'
-#' The socket only accepts the random id of a page that `app` rendered.
+#' A route with a `cache` can't answer with a live page.
+#'
+#' Set the title and the language with tags:
+#'
+#' ```r
+#' tags$html(lang = "nb", tags$head(tags$title("Hjem")), ...)
+#' ```
 #'
 #' @section Sign-in:
 #' Add [doorbell::on_request()] to the router to decide who can open a page.
-#' doorbell runs the same check before the page's socket connects.
+#' chime runs the same check when the page's socket connects.
 #'
-#' [use_context()] finds every value from [doorbell::provide()], so any component
-#' can call `use_context("user")`.
+#' [use_context()] finds every value from [doorbell::add_context()], so any
+#' component can call `use_context("user")`.
 #'
 #' A page reads its user once, when it loads. Call [reload_pages()] when that
 #' user signs out.
@@ -64,140 +64,188 @@
 #'   browser that is away. The default is one million. A connected browser
 #'   that does not confirm its patches gets ten times as much. The largest
 #'   patch does not count.
+#' * `chime.origins`: other origins, such as `"https://example.com"`, whose pages
+#'   may open a socket. chime always accepts the host that serves the page.
 #' @export
 #' @examples
 #' library(doorbell)
 #'
-#' app <- function() {
+#' home <- function() {
 #'   count <- signal(0)
-#'   view(htmltools::tags$button(on_click = \() set(count, count() + 1), count))
+#'   htmltools::tags$button(on_click = \() set(count, count() + 1), count)
 #' }
 #'
 #' server <- router() |>
+#'   route_get("/", home) |>
 #'   route_get("/health", "ok") |>
-#'   route_app("/", app, title = "Counter") |>
 #'   serve(port = 0, block = FALSE)
 #'
 #' server$url()
 #' server$stop()
-route_app <- function(
-  router,
-  path,
+run_app <- function(
   app,
   title = "chime",
   head = NULL,
-  lang = "en",
-  origins = character()
-) {
-  check_string(path)
-  check_function(app)
-  check_string(title)
-  check_string(lang, allow_empty = FALSE)
-  check_character(origins)
-  # Nothing can follow a `{*rest}` parameter, so its assets go in front of it.
-  rest <- regmatches(
-    path,
-    regexpr("(?<=\\{\\*)[^}]+(?=\\}$)", path, perl = TRUE)
-  )
-  root <- paste0(sub("/(\\{\\*[^}]+\\})?$", "", path), "/_chime")
-
-  router |>
-    doorbell::route_get(path, page_handler(app, rest, title, head, lang)) |>
-    doorbell::route_get(paste0(root, "/chime.js"), client_script()) |>
-    doorbell::route_get(
-      paste0(root, "/lib/{chime_library}/{*chime_file}"),
-      function(chime_library, chime_file) {
-        serve_library(chime_library, chime_file)
-      }
-    ) |>
-    doorbell::route_websocket(paste0(root, "/socket"), function(ws, req) {
-      accept_socket(ws, req, origins)
-    })
-}
-
-#' @rdname route_app
-#' @export
-run_app <- function(
-  app,
-  ...,
   host = "127.0.0.1",
   port = 8080L,
   block = !interactive()
 ) {
+  check_function(app)
+  check_string(title)
   doorbell::router() |>
-    route_app("/", app, ...) |>
+    doorbell::route_get("/", function() {
+      view(htmltools::tags$head(htmltools::tags$title(title), head), app())
+    }) |>
     doorbell::serve(host = host, port = port, block = block)
 }
 
-# Names the arguments that `app` requires, so doorbell reports a misspelled one.
-page_handler <- function(app, rest, title, head, lang) {
-  arguments <- formals(args(app))
-  required <- names(arguments)[vapply(arguments, is_missing, NA)]
-  names <- union(c("req", "params", "query"), setdiff(required, "..."))
-  serve <- function(args, provided) {
-    serve_page(app, args, provided, rest, title, head, lang)
+# What every doorbell server answers for chime. See doorbell::register_pages().
+page_routes <- function() {
+  doorbell::router() |>
+    doorbell::route_get("/chime.js", client_script()) |>
+    doorbell::route_get(
+      "/lib/{library}/{*file}",
+      function(library, file) serve_library(library, file)
+    ) |>
+    doorbell::route_websocket("/socket", function(ws, req) {
+      accept_socket(ws, req, getOption("chime.origins", character()))
+    })
+}
+
+# Wraps the handler of a `GET` route. It runs on every request, and most handlers
+# never use chime, so the wrapper does nothing itself. open_visit() finds its
+# frame when a handler creates a value.
+wrap_handler <- function(handler, details) {
+  force(handler)
+  force(details)
+  function(req, params, state = NULL) {
+    chime_scope <- NULL
+    value <- handler(req, params, state)
+    if (is.null(chime_scope) && !is.object(value)) {
+      return(value)
+    }
+    scope <- chime_scope
+    if (!is.null(scope)) {
+      chime_scope <- NULL
+      root_enter()
+    }
+    finish_visit(value, scope, req, function() details(req, params, state))
   }
-  # `serve` is inlined, because an app can have an argument of any name.
-  new_function(
-    set_names(
-      rep(list(missing_arg()), length(names) + 1L),
-      c(names, "provided")
-    ),
-    expr((!!serve)(list(!!!set_names(syms(names))), !!sym("provided")))
-  )
 }
 
-# Values for the arguments of `app` that have a default.
-find_optional <- function(app, args, provided) {
-  names <- setdiff(names2(formals(args(app))), c(names(args), "..."))
-  absent <- new.env()
-  values <- lapply(set_names(names), provided, default = absent)
-  values[!vapply(values, identical, NA, absent)]
+# Gives a handler its own scope, just before it creates its first value.
+open_visit <- function() {
+  if (!is_at_root()) {
+    return(invisible())
+  }
+  frame <- find_visit()
+  if (is.null(frame)) {
+    return(invisible())
+  }
+  scope <- scope_create_top()
+  frame$chime_scope <- scope
+  # Runs when the wrapper ends. It has work to do only if the handler failed.
+  do.call(on.exit, list(call2(end_visit, frame), add = TRUE), envir = frame)
+  scope_enter(scope)
+  # `details` is in the environment of the wrapper.
+  details <- get("details", envir = frame)
+  found <- details(frame$req, frame$params, frame$state)
+  context_provide("chime_router_context", list(found$context))
+  context_provide("chime_error", list(log_view_error))
 }
 
-serve_page <- function(app, args, provided, rest, title, head, lang) {
+find_visit <- function() {
+  for (frame in rev(sys.frames())) {
+    if (exists("chime_scope", envir = frame, inherits = FALSE)) {
+      return(if (is.null(frame$chime_scope)) frame)
+    }
+  }
+}
+
+end_visit <- function(frame) {
+  if (!is.null(frame$chime_scope)) {
+    root_enter()
+    scope_dispose(frame$chime_scope)
+  }
+}
+
+finish_visit <- function(value, scope, req, details) {
+  end <- function() {
+    if (!is.null(scope)) scope_dispose(scope)
+  }
+  if (promises::is.promising(value)) {
+    return(promises::then(
+      value,
+      function(value) finish_visit(value, scope, req, details),
+      function(error) {
+        end()
+        stop(error)
+      }
+    ))
+  }
+  if (!is_live(value)) {
+    end()
+    return(value)
+  }
+  serve_page(value, scope %||% scope_create_top(), req, details())
+}
+
+serve_page <- function(content, scope, req, details) {
   if (!make_room()) {
+    scope_dispose(scope)
     return(doorbell::respond(
       "Too many open pages. Try again later.",
       status = 503L,
       headers = list("Retry-After" = "30")
     ))
   }
-  page <- new_page(
-    base = relative_base(args$req$path(), unlist(args$params[rest]))
-  )
-  page$provided <- provided
-  args <- c(args, args$params[setdiff(names(args$params), names(args))])
-  args <- c(args, find_optional(app, args, provided))
-  args <- args[intersect(names(formals(args(app))), names(args))]
-
-  body <- open_page(page, function() {
-    list(if (!is.null(head)) htmltools::tags$head(head), inject(app(!!!args)))
-  })
+  page <- new_page(base = relative_base(req$path()))
+  page$scope <- scope
+  page$context <- details$context
+  page$check <- details$check
+  lang <- "en"
+  if (inherits(content, "shiny.tag") && content$name == "html") {
+    lang <- content$attribs$lang %||% lang
+    content <- content$children
+  }
+  body <- open_page(page, function() content)
   doorbell::respond_html(
-    page_document(page, body, title, lang),
+    page_document(page, body, lang),
     headers = list("Cache-Control" = "no-store")
   )
 }
 
-# A path relative to the page also works behind a proxy that adds a prefix.
-relative_base <- function(path, rest = NULL) {
-  if (length(rest) > 0) {
-    slashes <- count_matches("/", rest) - count_matches("%2[Ff]", path)
-    return(paste0(strrep("../", max(slashes, 0)), "_chime/"))
-  }
-  last <- sub("^.*/", "", path)
-  if (nzchar(last)) {
-    last <- paste0("./", utils::URLencode(last, reserved = TRUE), "/")
-  }
-  paste0(last, "_chime/")
+# Tags are live when they contain something only chime can write.
+is_live <- function(x) {
+  inherits(x, c("chime::View", "chime::Reactive")) ||
+    (inherits(x, c("shiny.tag", "shiny.tag.list")) && has_live_part(x))
 }
 
-count_matches <- function(pattern, x) {
-  lengths(regmatches(x, gregexpr(pattern, x)))
+has_live_part <- function(x) {
+  if (is.function(x)) {
+    return(!inherits(x, "shiny.tag.function"))
+  }
+  if (inherits(x, c("chime::View", "chime::Handler"))) {
+    return(TRUE)
+  }
+  if (inherits(x, "shiny.tag")) {
+    return(has_live_part(x$attribs) || has_live_part(x$children))
+  }
+  if (is.list(x) && !inherits(x, "html_dependency")) {
+    for (part in x) {
+      if (has_live_part(part)) return(TRUE)
+    }
+  }
+  FALSE
 }
 
-page_document <- function(page, body, title, lang) {
+# The way from a page to `/_chime`, which also works behind a proxy that adds a
+# prefix.
+relative_base <- function(path) {
+  slashes <- lengths(regmatches(path, gregexpr("/", path)))
+  paste0(strrep("../", max(slashes - 1, 0)), "_chime/")
+}
+page_document <- function(page, body, lang) {
   head <- paste(page$head, collapse = "\n")
   paste0(
     "<!doctype html>\n<html lang=\"",
@@ -205,9 +253,6 @@ page_document <- function(page, body, title, lang) {
     "\">\n<head>\n",
     "<meta charset=\"utf-8\">\n",
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n",
-    if (!grepl("<title", head, fixed = TRUE)) {
-      paste0("<title>", escape(title), "</title>\n")
-    },
     paste(vapply(page$dependencies, `[[`, "", "html"), collapse = ""),
     head,
     "\n<script defer src=\"",

@@ -7,7 +7,7 @@
 reload_pages(when)
 }
 \arguments{
-\item{when}{Function. It names values from \code{\link[doorbell:provide]{doorbell::provide()}}, and receives
+\item{when}{Function. It names values from \code{\link[doorbell:add_context]{doorbell::add_context()}}, and receives
 those that the page loaded with.}
 }
 \value{

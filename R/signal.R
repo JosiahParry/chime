@@ -31,6 +31,7 @@
 #' count()
 signal <- function(value = NULL, equal = NULL) {
   check_function(equal, allow_null = TRUE)
+  open_visit()
   new_node <- signal_create(value)
 
   x <- function() signal_read(new_node)

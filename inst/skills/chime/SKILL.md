@@ -141,12 +141,15 @@ error_boundary(
 
 ```r
 doorbell::router() |>
-  route_app("/", home, title = "Home", head = tags$link(rel = "stylesheet", href = "/app.css")) |>
-  route_app("/users/{id}", \(id, req) user_page(id)) |>
+  doorbell::route_get("/", home) |>
+  doorbell::route_get("/users/{id}", \(id, req) user_page(id)) |>
   doorbell::serve(port = 8080)
 ```
 
-The app function runs once per visit and receives the arguments it names: `req`, `params`, `query`, path parameters, and values from `doorbell::provide()`.
+A page is a handler that returns tags or a `view()`. It is live if they contain a signal, a function or an `on_` handler.
+Load chime before `serve()`.
+Set the title with `tags$head(tags$title("Home"))` anywhere in the page.
+The handler runs once per visit and receives the arguments it names: `req`, `params`, `query`, path parameters, and values from `doorbell::add_context()`.
 `serve()` rejects other arguments that have no default.
 
 ## Sign-in
@@ -156,18 +159,18 @@ library(doorbell)
 
 members <- router() |>
   on_request(\(user) if (is.null(user)) redirect("/sign-in")) |>
-  route_app("/", \(user) home(user))
+  route_get("/", \(user) home(user))
 
 router() |>
   add_sessions(Sys.getenv("SESSION_KEY")) |>
-  provide(user = \(session) find_user(session$user_id)) |>
-  route_app("/sign-in", sign_in_page) |>
+  add_context(user = \(session) find_user(session$user_id)) |>
+  route_get("/sign-in", sign_in_page) |>
   route_post("/sign-in", sign_in) |>
   nest_router("/", members)
 ```
 
 - `on_request()` guards the page and its WebSocket.
-- `use_context("user")` reads the provided value in any component.
+- `use_context("user")` reads the context value in any component.
 - A page keeps the values it loaded with. Call `reload_pages()` when a user signs out or loses a right.
 - Sign in and out with a form and a `doorbell::route_post()`, because only a response can set a cookie.
 - `reload_pages(\(user) identical(user$id, id))` reloads the open pages of one user.

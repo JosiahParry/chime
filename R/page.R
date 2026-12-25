@@ -16,7 +16,8 @@ new_page <- function(live = TRUE, base = "") {
   page$id <- if (live) new_token() else "static"
   page$live <- live
   page$base <- base
-  page$provided <- NULL
+  page$context <- NULL
+  page$check <- NULL
   page$scope <- NULL
   page$socket <- NULL
   page$expiry <- NULL
@@ -142,16 +143,13 @@ silent_seconds <- function() getOption("chime.silent_seconds", 600)
 
 # Render a new page. Returns the HTML of its body.
 open_page <- function(page, content) {
-  page$scope <- scope_create()
+  page$scope <- page$scope %||% scope_create()
   the$pages[[page$id]] <- page
   on.exit(if (!page$started) close_page(page))
   body <- batch(run_in(page$scope, function() {
-    provide_context("chime_error", function(cnd) {
-      log_error(cnd, "a view")
-      NULL
-    })
-    if (!is.null(page$provided)) {
-      provide_context("chime_provided", page$provided)
+    provide_context("chime_error", log_view_error)
+    if (!is.null(page$context)) {
+      provide_context("chime_router_context", page$context)
     }
     page$rendering <- TRUE
     html <- untrack(render(content(), new_context(page)))
@@ -164,6 +162,11 @@ open_page <- function(page, content) {
   page$opened <- the$opened
   expire_page(page)
   body
+}
+
+log_view_error <- function(cnd) {
+  log_error(cnd, "a view")
+  NULL
 }
 
 list_pages <- function() {
@@ -237,7 +240,7 @@ close_page <- function(page) {
 #' Closes the pages that `when` returns `TRUE` for, in every tab and window. Each
 #' browser then loads its page again, and gets what the visitor can see now.
 #'
-#' @param when Function. It names values from [doorbell::provide()], and receives
+#' @param when Function. It names values from [doorbell::add_context()], and receives
 #'   those that the page loaded with.
 #' @return The number of pages, invisibly.
 #' @details
@@ -269,7 +272,7 @@ reload_pages <- function(when) {
 matches_page <- function(page, when) {
   names <- setdiff(names2(formals(args(when))), "...")
   absent <- new.env()
-  find <- page$provided %||% function(name, default) default
+  find <- page$context %||% function(name, default) default
   values <- lapply(set_names(names), find, default = absent)
   if (some(values, identical, absent)) {
     return(FALSE)
@@ -298,6 +301,8 @@ accept_socket <- function(ws, req, origins) {
     return(invisible())
   }
   page <- NULL
+  early <- list()
+  checking <- FALSE
   stop_waiting <- later::later(
     function() ws$close(1008L, "No hello"),
     hello_seconds()
@@ -309,9 +314,22 @@ accept_socket <- function(ws, req, origins) {
     if (is.null(message)) {
       return(ws$close(1008L, "Invalid message"))
     }
-    if (message$type == "hello" && is.null(page)) {
+    if (checking) {
+      # The browser sends what it stored right after its hello.
+      early[[length(early) + 1L]] <<- message
+    } else if (message$type == "hello" && is.null(page)) {
       stop_waiting()
-      page <<- connect_page(ws, message)
+      checking <<- TRUE
+      check_visitor(message, req, function(allowed) {
+        checking <<- FALSE
+        page <<- connect_page(ws, message, allowed)
+        for (message in early) {
+          if (!is.null(page) && identical(page$socket, ws)) {
+            receive_message(page, message)
+          }
+        }
+        early <<- list()
+      })
     } else if (!is.null(page) && identical(page$socket, ws)) {
       receive_message(page, message)
     }
@@ -371,10 +389,30 @@ is_scalar_number <- function(x) {
   is.numeric(x) && length(x) == 1L && is.finite(x)
 }
 
-connect_page <- function(ws, message) {
-  page <- if (is_string(message$page) && nzchar(message$page)) {
+find_page <- function(message) {
+  if (is_string(message$page) && nzchar(message$page)) {
     the$pages[[message$page]]
   }
+}
+
+# Runs the `on_request()` functions of the page's route again, because the user
+# can sign out while a tab is offline.
+check_visitor <- function(message, req, then) {
+  check <- find_page(message)$check
+  refusal <- if (!is.null(check)) check(req)
+  if (promises::is.promising(refusal)) {
+    promises::then(
+      refusal,
+      function(refusal) then(is.null(refusal)),
+      function(error) then(FALSE)
+    )
+  } else {
+    then(is.null(refusal))
+  }
+}
+
+connect_page <- function(ws, message, allowed = TRUE) {
+  page <- if (allowed) find_page(message)
   if (is.null(page)) {
     ws$send("{\"gone\":true}")
     ws$close(1000L, "Page closed")

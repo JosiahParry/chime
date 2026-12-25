@@ -45,6 +45,7 @@ sign_out <- function(user) {
 
 sign_in_page <- function(query) {
   tags$form(
+    tags$head(tags$title("Sign in")),
     method = "post",
     if (!is.null(query$wrong)) {
       tags$p(role = "alert", "Wrong email or password.")
@@ -73,6 +74,7 @@ board <- function(user) {
   }
 
   view(
+    tags$head(tags$title("Notices")),
     user_menu(),
     tags$ul(\() lapply(notices(), tags$li)),
     tags$form(
@@ -91,12 +93,12 @@ board <- function(user) {
 
 members <- router() |>
   on_request(members_only) |>
-  route_app("/", board, title = "Notices")
+  route_get("/", board)
 
 app <- router() |>
   add_sessions() |>
-  provide(user = current_user) |>
-  route_app("/sign-in", sign_in_page, title = "Sign in") |>
+  add_context(user = current_user) |>
+  route_get("/sign-in", sign_in_page) |>
   route_post("/sign-in", sign_in) |>
   route_post("/sign-out", sign_out) |>
   nest_router("/", members)

@@ -27,6 +27,7 @@
 memo <- function(fn, equal = NULL) {
   check_function(fn)
   check_function(equal, allow_null = TRUE)
+  open_visit()
   compute <- capture(fn)
   # A cached read runs no code, so the memo stores the resources behind it.
   reads <- list()
