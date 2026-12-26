@@ -89,7 +89,6 @@ Server messages are JSON arrays, `[seq, ops, edit]`.
 | `["h", id, html]` | Replace the content of a slot. |
 | `["a", id, name, value]` | Set or remove an attribute. |
 | `["p", id, name, value]` | Set a property of an input. |
-| `["l", id, ids, added]` | Put the rows of a list in this order. |
 | `["w", id, part]` | Show the content or the fallback of a boundary. |
 | `["d", html]` | Add tags to the `<head>`. |
 
@@ -101,6 +100,10 @@ Each names the last message it applied.
 The browser numbers the edits of bound inputs and sends the last number with every message.
 `edit` returns the last number that R received.
 The browser keeps the text of an input with a newer edit, so a slow answer never removes what the user typed.
+
+`data-ch-on` lists the events of an element, such as `input:b:d300`.
+`p` prevents the default, `s` stops the propagation, `d300` waits 300 ms, and `b` marks a binding.
+New HTML sets the state of a bound input even when its attributes stay the same, because another signal may own the element now.
 
 The browser closes a socket when a ping gets no reply before the next one.
 It counts replies and not seconds, because a background tab runs its timers once a minute.
