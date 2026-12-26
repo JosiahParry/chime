@@ -108,8 +108,14 @@ on_cleanup <- function(fn) {
 #' render_html(app)
 provide_context <- function(key, value) {
   check_string(key, allow_empty = FALSE)
-  # A list keeps a `NULL` value apart from a missing key.
   open_visit()
+  if (is_at_root()) {
+    cli::cli_abort(c(
+      "{.fn provide_context} must run while a page renders.",
+      i = "In a promise, call it inside {.code view(\\() ...)}."
+    ))
+  }
+  # A list keeps a `NULL` value apart from a missing key.
   context_provide(key, list(value))
   invisible(value)
 }

@@ -404,6 +404,58 @@ test_that("state and context values reach the app and any component", {
   expect_null(use_context("plan"))
 })
 
+test_that("provide_context() never reaches another visitor", {
+  skip_if_no_client()
+  greeting <- function() tags$p("I am ", use_context("user", "nobody"))
+  find_user <- function() {
+    promises::promise(\(resolve, reject) {
+      later::later(\() resolve("ann"), 0.05)
+    })
+  }
+  provide <- function() {
+    provide_context("user", "ann")
+    NULL
+  }
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/", \() view(greeting())) |>
+      doorbell::route_get("/promise", \() {
+        promises::then(find_user(), \(user) {
+          provide_context("user", user)
+          view(greeting())
+        })
+      }) |>
+      doorbell::route_get("/view", \() {
+        promises::then(find_user(), \(user) {
+          view(\() {
+            provide_context("user", user)
+            greeting()
+          })
+        })
+      }) |>
+      doorbell::route_get(
+        "/layer",
+        \() view(greeting()),
+        layers = list(provide)
+      )
+  )
+  for (path in c("/promise", "/layer")) {
+    expect_message(
+      page <- fetch(paste0(url, path)),
+      "must run while a page renders"
+    )
+    expect_identical(page$status_code, 500L)
+  }
+  expect_match(
+    fetch(paste0(url, "/view"))$text,
+    "<p>I am ann</p>",
+    fixed = TRUE
+  )
+  expect_match(fetch(url)$text, "<p>I am nobody</p>", fixed = TRUE)
+  expect_error(provide(), "must run while a page renders")
+  expect_identical(use_context("user", "nobody"), "nobody")
+})
+
 test_that("a layer guards a page and its socket", {
   skip_if_no_client()
   allowed <- TRUE
