@@ -73,6 +73,13 @@ render <- function(x, ctx) {
   if (is_bare_list(x) || inherits(x, "shiny.tag.list")) {
     return(render_all(x, ctx))
   }
+  # htmltools would turn a promise into a list that contains the promise.
+  if (promises::is.promising(x)) {
+    cli::cli_abort(c(
+      "A view cannot show a promise.",
+      i = "Load it with {.fn resource}, and read that in a slot."
+    ))
+  }
   render(htmltools::as.tags(x), ctx)
 }
 

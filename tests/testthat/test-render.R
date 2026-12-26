@@ -83,6 +83,12 @@ test_that("HTML() in a script or style stays as it is", {
   expect_error(render_html(tags$script(list("a", \() "b"))), "slot")
 })
 
+test_that("a promise in a view explains what to use instead", {
+  later <- promises::promise_resolve("x")
+  expect_error(render_html(tags$p(later)), "resource")
+  expect_error(render_html(\() tags$p(\() later)), "resource")
+})
+
 test_that("a slot sends only its own patch", {
   a <- signal(1)
   b <- signal("x")
