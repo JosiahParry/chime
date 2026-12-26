@@ -75,7 +75,7 @@ on_cleanup <- function(fn) {
 #'
 #' `provide_context()` makes a value available to the code that runs after it in
 #' the same page, slot, or effect. `use_context()` finds the nearest value, and
-#' then looks in those from [doorbell::add_context()].
+#' then looks in those from [doorbell::add_state()].
 #'
 #' @param key String. The name of the value.
 #' @param value Any R object, often a [signal()].
@@ -123,11 +123,8 @@ use_context <- function(key, default = NULL) {
   if (!is.null(found)) {
     return(found[[1L]])
   }
-  context <- context_use("chime_router_context")
-  if (is.null(context)) {
-    return(default)
-  }
-  untrack(context[[1L]](key, default))
+  state <- context_use("chime_router_state")[[1L]]
+  if (key %in% names(state)) state[[key]] else default
 }
 
 log_error <- function(cnd, where) {

@@ -23,7 +23,7 @@ returns the value or \code{default}.
 \description{
 \code{provide_context()} makes a value available to the code that runs after it in
 the same page, slot, or effect. \code{use_context()} finds the nearest value, and
-then looks in those from \code{\link[doorbell:add_context]{doorbell::add_context()}}.
+then looks in those from \code{\link[doorbell:add_state]{doorbell::add_state()}}.
 }
 \details{
 Call both functions in the body of a component. Provide a value before you

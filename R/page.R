@@ -16,7 +16,7 @@ new_page <- function(live = TRUE, base = "") {
   page$id <- if (live) new_token() else "static"
   page$live <- live
   page$base <- base
-  page$context <- NULL
+  page$state <- NULL
   page$check <- NULL
   page$scope <- NULL
   page$socket <- NULL
@@ -148,8 +148,8 @@ open_page <- function(page, content) {
   on.exit(if (!page$started) close_page(page))
   body <- batch(run_in(page$scope, function() {
     provide_context("chime_error", log_view_error)
-    if (!is.null(page$context)) {
-      provide_context("chime_router_context", page$context)
+    if (!is.null(page$state)) {
+      provide_context("chime_router_state", page$state)
     }
     page$rendering <- TRUE
     html <- untrack(render(content(), new_context(page)))
@@ -240,18 +240,18 @@ close_page <- function(page) {
 #' Closes the pages that `when` returns `TRUE` for, in every tab and window. Each
 #' browser then loads its page again, and gets what the visitor can see now.
 #'
-#' @param when Function. It names values from [doorbell::add_context()], and receives
-#'   those that the page loaded with.
+#' @param when Function. It names values that the handler of the page gave to
+#'   [provide_context()], or that come from [doorbell::add_state()].
 #' @return The number of pages, invisibly.
 #' @details
-#' chime skips a page whose router does not provide a value that `when` names.
+#' chime skips a page without a value that `when` names.
 #'
 #' The pages stop at once, and their browsers reload half a second later. By then
 #' a browser has the new cookie of the response that signs its user out.
 #' @export
 #' @examples
-#' sign_out <- function(user) {
-#'   id <- user$id
+#' sign_out <- function(req) {
+#'   id <- req$session$user_id
 #'   reload_pages(\(user) identical(user$id, id))
 #'   doorbell::redirect("/sign-in") |> doorbell::clear_session()
 #' }
@@ -272,8 +272,9 @@ reload_pages <- function(when) {
 matches_page <- function(page, when) {
   names <- setdiff(names2(formals(args(when))), "...")
   absent <- new.env()
-  find <- page$context %||% function(name, default) default
-  values <- lapply(set_names(names), find, default = absent)
+  values <- run_in(page$scope, function() {
+    lapply(set_names(names), use_context, default = absent)
+  })
   if (some(values, identical, absent)) {
     return(FALSE)
   }
@@ -395,8 +396,8 @@ find_page <- function(message) {
   }
 }
 
-# Runs the `on_request()` functions of the page's route again, because the user
-# can sign out while a tab is offline.
+# Runs the layers of the page's route again, because the user can sign out while
+# a tab is offline.
 check_visitor <- function(message, req, then) {
   check <- find_page(message)$check
   refusal <- if (!is.null(check)) check(req)

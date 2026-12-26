@@ -164,7 +164,7 @@ test_that("the socket rejects other origins, bad ids and bad messages", {
 
 test_that("an app receives path parameters and works below another router", {
   skip_if_no_client()
-  user <- \(id, query) view(tags$p("user ", id, query$tab))
+  user <- \(req) view(tags$p("user ", req$params$id, req$query$tab))
   inner <- doorbell::route_get(doorbell::router(), "/users/{id}", user)
   url <- local_server(
     doorbell::router() |> doorbell::nest_router("/admin", inner)
@@ -357,8 +357,8 @@ test_that("a page finds its script from any path", {
     doorbell::route_get(
       doorbell::router(),
       "/f/{*rest}",
-      \(rest, req, n = 1, ...) {
-        view(paste(rest, n))
+      \(req, n = 1, ...) {
+        view(paste(req$params$rest, n))
       }
     )
   )
@@ -372,43 +372,45 @@ test_that("a page finds its script from any path", {
   }
 })
 
-test_that("context values reach the app and any component", {
+test_that("state and context values reach the app and any component", {
   skip_if_no_client()
-  calls <- 0
   name <- function(suffix = "") {
-    tags$p(use_context("user")$name, use_context("theme", "light"), suffix)
+    tags$p(
+      use_context("user")$name,
+      use_context("theme", "light"),
+      use_context("plan"),
+      is.null(use_context("nothing", "default")),
+      suffix
+    )
   }
-  app <- function(user, plan = "none", other = "default") {
-    view(name(), \() name("!"), tags$b(user$name, plan, other))
+  app <- function(req, state, other = "default") {
+    user <- provide_context("user", list(name = req$query$as))
+    view(name(), \() name("!"), tags$b(user$name, state$plan, other))
   }
   url <- local_server(
     doorbell::router() |>
-      doorbell::add_context(
+      doorbell::add_state(
         plan = "team",
-        user = \(query) {
-          calls <<- calls + 1
-          promises::promise_resolve(list(name = query$as))
-        }
+        user = list(name = "state"),
+        nothing = NULL
       ) |>
       doorbell::route_get("/", app)
   )
   text <- fetch(paste0(url, "?as=Ann"))$text
-  expect_match(text, "<p>Annlight</p>", fixed = TRUE)
-  expect_match(text, "<p>Annlight!</p>", fixed = TRUE)
+  expect_match(text, "<p>AnnlightteamTRUE</p>", fixed = TRUE)
+  expect_match(text, "<p>AnnlightteamTRUE!</p>", fixed = TRUE)
   expect_match(text, "<b>Annteamdefault</b>", fixed = TRUE)
-  expect_identical(calls, 1)
   expect_null(use_context("user"))
+  expect_null(use_context("plan"))
 })
 
-test_that("on_request() guards a page and its socket", {
+test_that("a layer guards a page and its socket", {
   skip_if_no_client()
   allowed <- TRUE
+  guard <- \() if (!allowed) doorbell::response("No", status = 403L)
   url <- local_server(
     doorbell::router() |>
-      doorbell::on_request(\() {
-        if (!allowed) doorbell::respond("No", status = 403L)
-      }) |>
-      doorbell::route_get("/", counter)
+      doorbell::route_get("/", counter, layers = list(guard))
   )
   page <- fetch(url)
   expect_identical(page$status_code, 200L)
@@ -429,8 +431,8 @@ test_that("reload_pages() tells every tab of a user", {
   skip_if_no_client()
   url <- local_server(
     doorbell::router() |>
-      doorbell::add_context(user = "ann") |>
-      doorbell::route_get("/", \(user) view(user))
+      doorbell::add_state(user = "ann") |>
+      doorbell::route_get("/", \(state) view(state$user))
   )
   tokens <- vapply(1:4, \(i) page_token(fetch(url)$text), "")
   test <- environment()
@@ -450,8 +452,8 @@ test_that("reload_pages() closes the pages it matches", {
   clicks <- character()
   url <- local_server(
     doorbell::router() |>
-      doorbell::add_context(user = \(query) query$as) |>
-      doorbell::route_get("/", \(user) {
+      doorbell::route_get("/", \(req) {
+        user <- provide_context("user", req$query$as)
         tags$button(on_click = \() clicks <<- c(clicks, user))
       })
   )
@@ -520,18 +522,17 @@ test_that("a check that takes time keeps what the browser sent meanwhile", {
   skip_if_no_client()
   clicks <- 0
   slow <- FALSE
+  wait <- \() {
+    if (slow) {
+      promises::promise(\(resolve, reject) {
+        later::later(\() resolve(NULL), 0.1)
+      })
+    }
+  }
+  page <- \() tags$button(on_click = \() clicks <<- clicks + 1)
   url <- local_server(
     doorbell::router() |>
-      doorbell::on_request(\() {
-        if (slow) {
-          promises::promise(\(resolve, reject) {
-            later::later(\() resolve(NULL), 0.1)
-          })
-        }
-      }) |>
-      doorbell::route_get("/", \() {
-        tags$button(on_click = \() clicks <<- clicks + 1)
-      })
+      doorbell::route_get("/", page, layers = list(wait))
   )
   token <- page_token(fetch(url)$text)
   slow <- TRUE

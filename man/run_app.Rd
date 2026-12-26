@@ -52,11 +52,12 @@ Set the title and the language with tags:
 }
 \section{Sign-in}{
 
-Add \code{\link[doorbell:on_request]{doorbell::on_request()}} to the router to decide who can open a page.
-chime runs the same check when the page's socket connects.
+Give \code{\link[doorbell:route_get]{doorbell::route_get()}} a function in \code{layers} to decide who can open a
+page. chime runs the same check when the page's socket connects.
 
-\code{\link[=use_context]{use_context()}} finds every value from \code{\link[doorbell:add_context]{doorbell::add_context()}}, so any
-component can call \code{use_context("user")}.
+Call \code{provide_context("user", user)} in the handler, so that any component can
+call \code{use_context("user")}. \code{\link[=use_context]{use_context()}} also finds every value from
+\code{\link[doorbell:add_state]{doorbell::add_state()}}.
 
 A page reads its user once, when it loads. Call \code{\link[=reload_pages]{reload_pages()}} when that
 user signs out.

@@ -7,8 +7,8 @@
 reload_pages(when)
 }
 \arguments{
-\item{when}{Function. It names values from \code{\link[doorbell:add_context]{doorbell::add_context()}}, and receives
-those that the page loaded with.}
+\item{when}{Function. It names values that the handler of the page gave to
+\code{\link[=provide_context]{provide_context()}}, or that come from \code{\link[doorbell:add_state]{doorbell::add_state()}}.}
 }
 \value{
 The number of pages, invisibly.
@@ -18,14 +18,14 @@ Closes the pages that \code{when} returns \code{TRUE} for, in every tab and wind
 browser then loads its page again, and gets what the visitor can see now.
 }
 \details{
-chime skips a page whose router does not provide a value that \code{when} names.
+chime skips a page without a value that \code{when} names.
 
 The pages stop at once, and their browsers reload half a second later. By then
 a browser has the new cookie of the response that signs its user out.
 }
 \examples{
-sign_out <- function(user) {
-  id <- user$id
+sign_out <- function(req) {
+  id <- req$session$user_id
   reload_pages(\(user) identical(user$id, id))
   doorbell::redirect("/sign-in") |> doorbell::clear_session()
 }

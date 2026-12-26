@@ -17,15 +17,17 @@ users <- list(
 )
 notices <- signal(list())
 
-current_user <- function(session) {
-  if (!is.null(session$user_id)) users[[session$user_id]]
+current_user <- function(req) {
+  id <- req$session$user_id
+  if (!is.null(id)) users[[id]]
 }
 
-members_only <- function(user) {
-  if (is.null(user)) redirect("/sign-in")
+members_only <- function(req) {
+  if (is.null(current_user(req))) redirect("/sign-in")
 }
 
-sign_in <- function(body) {
+sign_in <- function(req) {
+  body <- req$body
   id <- sub("@example\\.com$", "", paste(body$email))
   user <- if (id %in% names(users)) users[[id]]
   if (
@@ -37,17 +39,17 @@ sign_in <- function(body) {
   redirect("/") |> set_session(user_id = user$id)
 }
 
-sign_out <- function(user) {
-  id <- user$id
+sign_out <- function(req) {
+  id <- req$session$user_id
   reload_pages(\(user) identical(user$id, id))
   redirect("/sign-in") |> clear_session()
 }
 
-sign_in_page <- function(query) {
+sign_in_page <- function(req) {
   tags$form(
     tags$head(tags$title("Sign in")),
     method = "post",
-    if (!is.null(query$wrong)) {
+    if (!is.null(req$query$wrong)) {
       tags$p(role = "alert", "Wrong email or password.")
     },
     tags$label("Email", tags$input(name = "email", type = "email")),
@@ -66,7 +68,8 @@ user_menu <- function() {
   )
 }
 
-board <- function(user) {
+board <- function(req) {
+  user <- provide_context("user", current_user(req))
   draft <- signal("")
   post <- function() {
     update(notices, \(all) c(all, list(paste0(user$name, ": ", draft()))))
@@ -91,16 +94,11 @@ board <- function(user) {
   )
 }
 
-members <- router() |>
-  on_request(members_only) |>
-  route_get("/", board)
-
 app <- router() |>
   add_sessions() |>
-  add_context(user = current_user) |>
   route_get("/sign-in", sign_in_page) |>
   route_post("/sign-in", sign_in) |>
   route_post("/sign-out", sign_out) |>
-  nest_router("/", members)
+  route_get("/", board, layers = list(members_only))
 
 serve(app, port = 8080)

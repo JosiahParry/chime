@@ -31,11 +31,12 @@
 #' ```
 #'
 #' @section Sign-in:
-#' Add [doorbell::on_request()] to the router to decide who can open a page.
-#' chime runs the same check when the page's socket connects.
+#' Give [doorbell::route_get()] a function in `layers` to decide who can open a
+#' page. chime runs the same check when the page's socket connects.
 #'
-#' [use_context()] finds every value from [doorbell::add_context()], so any
-#' component can call `use_context("user")`.
+#' Call `provide_context("user", user)` in the handler, so that any component can
+#' call `use_context("user")`. [use_context()] also finds every value from
+#' [doorbell::add_state()].
 #'
 #' A page reads its user once, when it loads. Call [reload_pages()] when that
 #' user signs out.
@@ -105,7 +106,7 @@ page_routes <- function() {
     doorbell::route_get("/chime.js", client_script()) |>
     doorbell::route_get(
       "/lib/{library}/{*file}",
-      function(library, file) serve_library(library, file)
+      function(req) serve_library(req$params$library, req$params$file)
     ) |>
     doorbell::route_websocket("/socket", function(ws, req) {
       accept_socket(ws, req, getOption("chime.origins", character()))
@@ -115,12 +116,12 @@ page_routes <- function() {
 # Wraps the handler of a `GET` route. It runs on every request, and most handlers
 # never use chime, so the wrapper does nothing itself. open_visit() finds its
 # frame when a handler creates a value.
-wrap_handler <- function(handler, details) {
+wrap_handler <- function(handler, route) {
   force(handler)
-  force(details)
-  function(req, params, state = NULL) {
+  force(route)
+  function(req) {
     chime_scope <- NULL
-    value <- handler(req, params, state)
+    value <- handler(req)
     if (is.null(chime_scope) && !is.object(value)) {
       return(value)
     }
@@ -129,7 +130,7 @@ wrap_handler <- function(handler, details) {
       chime_scope <- NULL
       root_enter()
     }
-    finish_visit(value, scope, req, function() details(req, params, state))
+    finish_visit(value, scope, req, route)
   }
 }
 
@@ -147,10 +148,9 @@ open_visit <- function() {
   # Runs when the wrapper ends. It has work to do only if the handler failed.
   do.call(on.exit, list(call2(end_visit, frame), add = TRUE), envir = frame)
   scope_enter(scope)
-  # `details` is in the environment of the wrapper.
-  details <- get("details", envir = frame)
-  found <- details(frame$req, frame$params, frame$state)
-  context_provide("chime_router_context", list(found$context))
+  # `route` is in the environment of the wrapper.
+  route <- get("route", envir = frame)
+  context_provide("chime_router_state", list(route$state))
   context_provide("chime_error", list(log_view_error))
 }
 
@@ -169,14 +169,14 @@ end_visit <- function(frame) {
   }
 }
 
-finish_visit <- function(value, scope, req, details) {
+finish_visit <- function(value, scope, req, route) {
   end <- function() {
     if (!is.null(scope)) scope_dispose(scope)
   }
   if (promises::is.promising(value)) {
     return(promises::then(
       value,
-      function(value) finish_visit(value, scope, req, details),
+      function(value) finish_visit(value, scope, req, route),
       function(error) {
         end()
         stop(error)
@@ -187,13 +187,13 @@ finish_visit <- function(value, scope, req, details) {
     end()
     return(value)
   }
-  serve_page(value, scope %||% scope_create_top(), req, details())
+  serve_page(value, scope %||% scope_create_top(), req, route)
 }
 
-serve_page <- function(content, scope, req, details) {
+serve_page <- function(content, scope, req, route) {
   if (!make_room()) {
     scope_dispose(scope)
-    return(doorbell::respond(
+    return(doorbell::response(
       "Too many open pages. Try again later.",
       status = 503L,
       headers = list("Retry-After" = "30")
@@ -201,17 +201,18 @@ serve_page <- function(content, scope, req, details) {
   }
   page <- new_page(base = relative_base(req$path()))
   page$scope <- scope
-  page$context <- details$context
-  page$check <- details$check
+  page$state <- route$state
+  page$check <- function(later) route$check(later, req)
   lang <- "en"
   if (inherits(content, "shiny.tag") && content$name == "html") {
     lang <- content$attribs$lang %||% lang
     content <- content$children
   }
   body <- open_page(page, function() content)
-  doorbell::respond_html(
+  doorbell::response(
     page_document(page, body, lang),
-    headers = list("Cache-Control" = "no-store")
+    headers = list("Cache-Control" = "no-store"),
+    content_type = "text/html"
   )
 }
 
@@ -276,10 +277,10 @@ client_version <- function() {
 }
 
 client_script <- function() {
-  doorbell::respond(
+  doorbell::response(
     paste(readLines(client_path(), encoding = "UTF-8"), collapse = "\n"),
-    type = "text/javascript; charset=utf-8",
-    headers = list("Cache-Control" = "public, max-age=31536000, immutable")
+    headers = list("Cache-Control" = "public, max-age=31536000, immutable"),
+    content_type = "text/javascript; charset=utf-8"
   )
 }
 
@@ -347,9 +348,9 @@ serve_library <- function(library, file) {
     file.exists(path) &&
     !dir.exists(path)
   if (!inside) {
-    return(doorbell::respond("Not found", status = 404L))
+    return(doorbell::response("Not found", status = 404L))
   }
-  doorbell::respond_file(
+  doorbell::response_file(
     path,
     headers = list("Cache-Control" = "public, max-age=3600")
   )

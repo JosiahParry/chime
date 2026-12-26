@@ -142,14 +142,14 @@ error_boundary(
 ```r
 doorbell::router() |>
   doorbell::route_get("/", home) |>
-  doorbell::route_get("/users/{id}", \(id, req) user_page(id)) |>
+  doorbell::route_get("/users/{id}", \(req) user_page(req$params$id)) |>
   doorbell::serve(port = 8080)
 ```
 
 A page is a handler that returns tags or a `view()`. It is live if they contain a signal, a function or an `on_` handler.
 Load chime before `serve()`.
 Set the title with `tags$head(tags$title("Home"))` anywhere in the page.
-The handler runs once per visit and receives the arguments it names: `req`, `params`, `query`, path parameters, and values from `doorbell::add_context()`.
+The handler runs once per visit and can name `req`, the request, and `state`, the values from `doorbell::add_state()`. Path parameters are in `req$params` and the query in `req$query`.
 `serve()` rejects other arguments that have no default.
 
 ## Sign-in
@@ -157,20 +157,24 @@ The handler runs once per visit and receives the arguments it names: `req`, `par
 ```r
 library(doorbell)
 
-members <- router() |>
-  on_request(\(user) if (is.null(user)) redirect("/sign-in")) |>
-  route_get("/", \(user) home(user))
+members_only <- function(req) {
+  if (is.null(find_user(req$session$user_id))) redirect("/sign-in")
+}
+
+home <- function(req) {
+  user <- provide_context("user", find_user(req$session$user_id))
+  view(user_menu(), tags$h1("Hello, ", user$name))
+}
 
 router() |>
   add_sessions(Sys.getenv("SESSION_KEY")) |>
-  add_context(user = \(session) find_user(session$user_id)) |>
   route_get("/sign-in", sign_in_page) |>
   route_post("/sign-in", sign_in) |>
-  nest_router("/", members)
+  route_get("/", home, layers = list(members_only))
 ```
 
-- `on_request()` guards the page and its WebSocket.
-- `use_context("user")` reads the context value in any component.
+- `layers` guard the page and its WebSocket.
+- `use_context("user")` reads what the handler provided in any component, and finds the values from `add_state()` too.
 - A page keeps the values it loaded with. Call `reload_pages()` when a user signs out or loses a right.
 - Sign in and out with a form and a `doorbell::route_post()`, because only a response can set a cookie.
 - `reload_pages(\(user) identical(user$id, id))` reloads the open pages of one user.

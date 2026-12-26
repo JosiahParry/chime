@@ -103,7 +103,7 @@ If the HTML contains a signal, a function or an event handler, chime keeps the p
 doorbell::router() |>
   doorbell::route_get("/health", "ok") |>
   doorbell::route_get("/", counter) |>
-  doorbell::route_get("/users/{id}", \(id) user_page(id)) |>
+  doorbell::route_get("/users/{id}", \(req) user_page(req$params$id)) |>
   doorbell::serve(port = 8080)
 ```
 
