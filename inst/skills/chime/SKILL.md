@@ -148,9 +148,33 @@ doorbell::router() |>
 
 A page is a handler that returns tags or a `view()`. It is live if they contain a signal, a function or an `on_` handler.
 Load chime before `serve()`.
+Return a `view()` when nothing on the page is live.
+Plain tags then lose their `tags$head()`, so the title and the stylesheets are missing.
 Set the title with `tags$head(tags$title("Home"))` anywhere in the page.
 The handler runs once per visit and can name `req`, the request, and `state`, the values from `doorbell::add_state()`. Path parameters are in `req$params` and the query in `req$query`.
 `serve()` rejects other arguments that have no default.
+
+A handler can wait for a promise.
+Build the page in a function inside `view()`, or its signals never end:
+
+```r
+\(req) promises::then(find_user(req), \(user) view(\() profile(user)))
+```
+
+A signal ends with its page.
+Create what must stay on the next page at the top level, or store it in the session.
+
+Events carry text and no files.
+Send a file to a `route_post()`, and set a signal of the page from there, as `upload.R` does.
+
+## Slow code
+
+```r
+mirai::daemons(2)
+result <- resource(\() mirai::mirai(simulate(n), simulate = simulate, n = n()))
+```
+
+`mirai::mirai()` runs in another process, so pass everything it needs as an argument.
 
 ## Sign-in
 
@@ -180,6 +204,23 @@ router() |>
 - `reload_pages(\(user) identical(user$id, id))` reloads the open pages of one user.
 - `system.file("examples", "sign-in.R", package = "chime")` is a complete app.
 
+## Examples
+
+Read the closest one before you write an app: `system.file("examples", package = "chime")`.
+
+| Task | File |
+| --- | --- |
+| Validate a form | `form.R` |
+| Search, sort, and page through a database table | `table.R` |
+| Chart that changes | `live-chart.R` |
+| State that all visitors share | `board.R`, `chat.R` |
+| Loading states and retries | `dashboard.R` |
+| Slow R code | `slow-work.R` |
+| Upload a file | `upload.R` |
+| Several pages | `pages.R` |
+| Themes and context | `theme.R` |
+| Sign in and out | `sign-in.R` |
+
 ## Test
 
 ```r
@@ -200,6 +241,9 @@ test_that("a total follows the prices", {
 
 | Symptom | Cause |
 | --- | --- |
+| "A view cannot show a promise" | A slot returns a promise. Load it in `resource()`, and read that in the slot. |
+| The page has no title or styles | Nothing on it is live. Return a `view()`. |
+| Memory grows with each visit | A handler builds its page in `promises::then()`. Return `view(\() page())` from there. |
 | The page never updates | A read outside a function: `tags$p(paste(count()))`. Write `\() paste(count())`. |
 | An input loses its text | Its component runs inside a slot that reads the input's own signal. Move the input out of the slot. |
 | `suspense()` never leaves its fallback | A slot creates the resource. Create it in the component body. |
