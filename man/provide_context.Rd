@@ -36,6 +36,10 @@ provides. Pass \verb{\\() a()} to keep the value inside a slot.
 R runs a component you pass as an argument when the function first uses that
 argument, which can be before the function provides a value. Pass a function,
 such as \verb{\\() toolbar()}, when the component needs a context from there.
+
+\code{provide_context()} is an error outside a page, such as in a layer or in the
+callback of a promise, because every visitor would find the value. See
+\code{\link[=run_app]{run_app()}} for handlers that wait.
 }
 \examples{
 toolbar <- function() {

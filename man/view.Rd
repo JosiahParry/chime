@@ -29,6 +29,10 @@ handler. See \link[=prevent_default]{event handlers}.
 \item \code{bind_value} and \code{bind_checked} connect an input to a signal in both
 directions.
 }
+
+A view inside a view adds its content and nothing else. Only a function
+decides what runs again: in \verb{view(\\() a(), inner())}, a change of \code{a} leaves
+\code{inner()} alone.
 }
 \section{Binding inputs}{
 

@@ -27,6 +27,10 @@ Block <- new_class(
 #' * `bind_value` and `bind_checked` connect an input to a signal in both
 #'   directions.
 #'
+#' A view inside a view adds its content and nothing else. Only a function
+#' decides what runs again: in `view(\() a(), inner())`, a change of `a` leaves
+#' `inner()` alone.
+#'
 #' @section Binding inputs:
 #' `bind_value = x` shows the signal `x` in an `<input>`, `<textarea>` or
 #' `<select>`, and sets `x` when the user edits it. For a checkbox use

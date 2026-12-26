@@ -2,7 +2,7 @@
 #'
 #' Return tags or a [view()] from a [doorbell::route_get()] handler. If they
 #' contain a signal, a function or an event handler, chime keeps the page
-#' connected to R. Other pages are plain HTML.
+#' connected to R. Other tags become plain HTML.
 #'
 #' `run_app()` serves one page on its own.
 #'
@@ -24,11 +24,26 @@
 #'
 #' A route with a `cache` can't answer with a live page.
 #'
+#' Tags without anything live lose what is in `tags$head()`, such as the title
+#' and the stylesheets. Return a [view()] to get a complete page.
+#'
 #' Set the title and the language with tags:
 #'
 #' ```r
 #' tags$html(lang = "nb", tags$head(tags$title("Hjem")), ...)
 #' ```
+#'
+#' @section Handlers that wait:
+#' A handler can return a promise. Build the page in a function inside [view()]:
+#'
+#' ```r
+#' function(req) {
+#'   promises::then(find_user(req), \(user) view(\() profile(user)))
+#' }
+#' ```
+#'
+#' chime can't tell which visit `profile(user)` belongs to without that function.
+#' Its signals and effects then stay in memory until R stops.
 #'
 #' @section Sign-in:
 #' Give [doorbell::route_get()] a function in `layers` to decide who can open a

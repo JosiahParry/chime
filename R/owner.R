@@ -93,6 +93,10 @@ on_cleanup <- function(fn) {
 #' R runs a component you pass as an argument when the function first uses that
 #' argument, which can be before the function provides a value. Pass a function,
 #' such as `\() toolbar()`, when the component needs a context from there.
+#'
+#' `provide_context()` is an error outside a page, such as in a layer or in the
+#' callback of a promise, because every visitor would find the value. See
+#' [run_app()] for handlers that wait.
 #' @export
 #' @examples
 #' toolbar <- function() {
