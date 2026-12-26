@@ -128,6 +128,14 @@ doorbell::router() |>
 | `ricochet.R` | The signed-in user on ricochet |
 | `basecoat.R` | Components from basecoat |
 
+Most of them use [basecoat](https://github.com/ricochet-rs/basecoat) for their styles.
+Some need other packages too:
+
+```r
+install.packages(c("DBI", "RSQLite", "jose", "mirai", "sodium"))
+pak::pak("ricochet-rs/basecoat")
+```
+
 ```r
 source(system.file("examples", "todo.R", package = "chime"))
 ```
