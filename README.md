@@ -98,6 +98,7 @@ Put an `error_boundary()` around a part of the page that can fail.
 
 A page is a doorbell handler that returns HTML.
 If the HTML contains a signal, a function or an event handler, chime keeps the page connected to R.
+Return a `view()` from a page where nothing changes, because plain tags lose their title and stylesheets.
 
 ```r
 doorbell::router() |>
@@ -109,11 +110,33 @@ doorbell::router() |>
 
 ## Examples
 
-The package contains four apps: `counter.R`, `todo.R`, `dashboard.R` and `basecoat.R`.
+| Example | Shows |
+| --- | --- |
+| `counter.R` | A signal, a memo, and a condition |
+| `todo.R` | A list that visitors add to, filter, and change |
+| `form.R` | A form with a message for each field, and a slow save |
+| `table.R` | Search, sorting, and pages on SQLite |
+| `live-chart.R` | An SVG chart that all visitors see change |
+| `board.R` | A task board that all visitors share |
+| `chat.R` | A chat room that knows who is there |
+| `dashboard.R` | Loading states, retries, and refetching |
+| `slow-work.R` | Slow R code in another process, with mirai |
+| `upload.R` | A file upload with progress |
+| `pages.R` | Several pages with the same navigation |
+| `theme.R` | A light and a dark theme, through context |
+| `sign-in.R` | Passwords, sessions, and signing out in every tab |
+| `ricochet.R` | The signed-in user on ricochet |
+| `basecoat.R` | Components from basecoat |
 
 ```r
 source(system.file("examples", "todo.R", package = "chime"))
 ```
+
+## Guides
+
+- [Share state between components and visitors](https://josiahparry.github.io/chime/articles/state.html)
+- [Keep the page working during slow code](https://josiahparry.github.io/chime/articles/slow-code.html)
+- [Compare chime with Shiny](https://josiahparry.github.io/chime/articles/shiny.html)
 
 ## Limits
 

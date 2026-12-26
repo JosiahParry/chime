@@ -1,0 +1,116 @@
+---
+title: Compare chime with Shiny
+---
+
+Both packages keep the state of an app in R and send changes to the browser over a WebSocket.
+They differ in what runs again, and in what they send.
+
+## The same app twice
+
+The app shows the cars with 4, 6, or 8 cylinders, and how many there are.
+
+In Shiny, the page has named outputs, and the server fills them.
+
+```r
+library(shiny)
+
+ui <- fluidPage(
+  titlePanel("Cars"),
+  selectInput("cylinders", "Cylinders", c(4, 6, 8), selectize = FALSE),
+  textOutput("count"),
+  tableOutput("cars")
+)
+
+server <- function(input, output, session) {
+  cars <- reactive(mtcars[mtcars$cyl == input$cylinders, c("mpg", "hp", "wt")])
+  output$count <- renderText(paste(nrow(cars()), "cars"))
+  output$cars <- renderTable(cars())
+}
+
+shinyApp(ui, server)
+```
+
+In chime, one function contains the state and the markup, and nothing needs an id.
+
+```r
+library(chime)
+library(htmltools)
+
+app <- function() {
+  cylinders <- signal(4)
+  cars <- memo(\() mtcars[mtcars$cyl == cylinders(), c("mpg", "hp", "wt")])
+
+  tags$main(
+    tags$h1("Cars"),
+    tags$label(
+      "Cylinders",
+      tags$select(
+        bind_value = cylinders,
+        lapply(c(4, 6, 8), \(n) tags$option(n))
+      )
+    ),
+    tags$p(\() paste(nrow(cars()), "cars")),
+    tags$table(
+      tags$thead(tags$tr(lapply(c("mpg", "hp", "wt"), tags$th))),
+      tags$tbody(\() {
+        lapply(seq_len(nrow(cars())), \(i) {
+          tags$tr(lapply(cars()[i, ], tags$td))
+        })
+      })
+    )
+  )
+}
+
+run_app(app, title = "Cars")
+```
+
+Shiny's version is shorter, because `tableOutput()` writes the table and Bootstrap styles the page.
+chime has no table or plot function, and its page has no styles until you add some.
+
+## What the browser gets
+
+| | chime | Shiny |
+| --- | --- | --- |
+| The table is in the first HTML | yes | no |
+| Requests to load the page | 2 | 9 |
+| Size of the page and its files | 7 kB | 111 kB |
+| Time until the table shows | 7 ms | 40 ms |
+| Time for one change, median | 3.2 ms | 4.7 ms |
+| Messages for one change | 1 | 9 |
+| Size of the messages for one change | 545 bytes | 1993 bytes |
+| Memory in R for each open tab | 61 kB | 317 kB |
+
+These are the medians of three runs on one laptop with R 4.6.1 and shiny 1.14.0.
+The browser ran on the same laptop.
+Shiny's files include Bootstrap and jQuery, and a browser loads them once.
+
+Over a real network, the time that a message travels is longer than all the update times here, so nobody will feel the difference between 3 and 5 ms.
+The [source of chime](https://github.com/JosiahParry/chime/tree/main/dev/shiny) has a script that repeats the measurement.
+
+## The words you know
+
+| Shiny | chime |
+| --- | --- |
+| `reactiveVal(0)` | `signal(0)` |
+| `x(5)` | `set(x, 5)` |
+| `reactive(...)` | `memo(\() ...)` |
+| `observe(...)` | `effect(\() ...)` |
+| `isolate(x())` | `peek(x)` |
+| `input$name` | `bind_value = name`, then `name()` |
+| `observeEvent(input$go, ...)` | `on_click = \() ...` |
+| `renderText()` and `textOutput()` | `\() ...` in a tag |
+| `conditionalPanel()` | `show()` |
+| `ExtendedTask` | `action()` |
+| `debounce(x, 300)` | `bind_value = debounce(x, 300)` |
+| A module | A function |
+| `session$onSessionEnded()` | `on_cleanup()` |
+
+## When to choose Shiny
+
+- You need plots, data tables, maps, or other htmlwidgets.
+  chime has no output for them.
+- You want inputs such as date ranges and searchable selects that work without further code.
+- You want file uploads or downloads in a few lines.
+  In chime you write a doorbell route for them.
+- You need a package with years of use, many extensions, and many answers online.
+  chime is new.

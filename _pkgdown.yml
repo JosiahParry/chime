@@ -10,6 +10,14 @@ home:
     Build web pages from signals, memos, effects, and resources. Components
     return views, and chime sends the browser only what changed.
 
+articles:
+  - title: Guides
+    navbar: ~
+    contents:
+      - articles/state
+      - articles/slow-code
+      - articles/shiny
+
 reference:
   - title: Reactive values
     desc: State, and values computed from it.

@@ -54,6 +54,9 @@ const serveRouter = (name) =>
     /URL: (\S+)/
   );
 
+// Run the nth block of code in a guide on a free port.
+const serveGuide = (guide, n) => start("Rscript", ["dev/serve-guide.R", guide, n], /URL: (\S+)/);
+
 // Run an example on a free port.
 const serve = (name) =>
   start(
@@ -532,14 +535,59 @@ const suites = {
   },
 };
 
+// The code in the guides does what the text says.
+suites.guides = async () => {
+  const has = (page, pattern) => until(async () => pattern.test(await body(page)));
+  const [tab, all, search, lock, cart, fit, user] = await Promise.all([
+    serveGuide("state", 1),
+    serveGuide("state", 2),
+    serveGuide("state", 3),
+    serveGuide("state", 4),
+    serveGuide("state", 5),
+    serveGuide("slow-code", 2),
+    serveGuide("slow-code", 3),
+  ]);
+
+  const [tab1, tab2] = [await open(tab), await open(tab)];
+  await tab1.click("button");
+  check("a signal in a component belongs to one tab", (await has(tab1, /Clicked 1/)) && /Clicked 0/.test(await body(tab2)));
+
+  const [all1, all2] = [await open(all), await open(all)];
+  await all1.click("button");
+  check("a signal outside belongs to all", await has(all2, /Clicked 1/));
+
+  const find = await open(search);
+  await find.click("input");
+  await find.type("ber");
+  check("a component follows a signal from another", await until(() => find.run(`document.querySelectorAll("li").length === 4`)));
+
+  const save = await open(lock);
+  await save.click("button");
+  check("a component follows a signal from the context", await until(() => save.run(`document.querySelectorAll("button")[1].disabled`)));
+
+  const [cart1, cart2] = [await open(cart), await open(cart)];
+  await cart1.click("button");
+  check("two tabs share the cart of a visitor", await has(cart2, /In your cart: 1/), await body(cart2));
+
+  const model = await open(fit);
+  await model.click("button");
+  check("an action shows its work", await has(model, /Fitting/));
+  check("and its result", await has(model, /R squared: 0.83/), await body(model));
+
+  const profile = await open(`${user}/users/7`);
+  await profile.click("button");
+  check("a handler that waits serves a live page", await has(profile, /User 7[\s\S]*Likes: 1/), await body(profile));
+  noErrors();
+};
+
 const [suite, more] = process.argv.slice(2);
 if (suite && !more) {
   try {
     if (!suites[suite]) throw new Error(`There is no suite "${suite}".`);
-    urls[suite] = await (suite === "dom" ? start("Rscript", ["dev/browser-app.R"], /URL: (\S+)/) : routers.includes(suite) ? serveRouter(suite) : serve(suite));
+    if (suite !== "guides") urls[suite] = await (suite === "dom" ? start("Rscript", ["dev/browser-app.R"], /URL: (\S+)/) : routers.includes(suite) ? serveRouter(suite) : serve(suite));
     await connect();
     await suites[suite]();
-    if (suite !== "dom") noErrors();
+    if (suite !== "dom" && suite !== "guides") noErrors();
   } catch (error) {
     failures++;
     console.error(error);

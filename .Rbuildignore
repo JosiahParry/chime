@@ -4,6 +4,7 @@
 ^cran-comments\.md$
 ^dev$
 ^docs$
+^vignettes$
 ^justfile$
 ^pkgdown$
 ^src/\.cargo$
