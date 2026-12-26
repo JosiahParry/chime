@@ -235,7 +235,36 @@ check_event_names <- function(names) {
   }
 }
 
+# These need no pattern match, which takes a fifth of the time of a long list.
+common_names <- c(
+  "a",
+  "button",
+  "class",
+  "data-ch",
+  "data-ch-on",
+  "div",
+  "href",
+  "id",
+  "input",
+  "label",
+  "li",
+  "option",
+  "p",
+  "span",
+  "strong",
+  "style",
+  "td",
+  "th",
+  "tr",
+  "type",
+  "ul",
+  "value"
+)
+
 check_name <- function(name) {
+  if (name %in% common_names) {
+    return(invisible())
+  }
   if (!grepl("^[^][:space:]\"'<>/=[:cntrl:]]+$", name)) {
     cli::cli_abort("{.val {name}} is not a valid tag or attribute name.")
   }
