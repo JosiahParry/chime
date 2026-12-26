@@ -19,6 +19,7 @@ app <- function() {
   plan <- signal("b")
   plans <- signal(character())
   shout <- signal("")
+  step <- signal(1)
   describe <- signal("first")
   # R answers slower than the user types.
   effect(\() {
@@ -155,6 +156,29 @@ app <- function() {
     ),
 
     tags$input(id = "shout", bind_value = shout),
+
+    # Each step is another component with its own signals.
+    \() {
+      if (step() == 1) {
+        first <- signal("")
+        tags$form(
+          class = "steps",
+          on_submit = \() set(step, 2),
+          tags$input(bind_value = first),
+          tags$input(type = "checkbox", bind_checked = signal(FALSE)),
+          tags$textarea(bind_value = signal(""))
+        )
+      } else {
+        second <- signal("")
+        tags$form(
+          class = "steps",
+          tags$input(bind_value = second),
+          tags$input(type = "checkbox", bind_checked = signal(FALSE)),
+          tags$textarea(bind_value = signal("")),
+          tags$p(id = "second", "Second: ", second)
+        )
+      }
+    },
 
     tags$p(id = "found", found),
     tags$p(id = "searches", \() {

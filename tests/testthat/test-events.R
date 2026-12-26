@@ -16,6 +16,20 @@ test_that("a click runs its handler in one batch", {
   expect_identical(t$patches(), list(list("h", "2", "1 1")))
 })
 
+test_that("the browser learns which event a binding uses", {
+  x <- signal("")
+  t <- new_test_page(\() {
+    tags$div(
+      tags$input(bind_value = x, on_input = \() NULL, on_blur = \() NULL),
+      tags$input(type = "checkbox", bind_checked = signal(TRUE)),
+      tags$input(on_input = \() NULL)
+    )
+  })
+  expect_match(t$body, "data-ch-on=\"input:b blur\"", fixed = TRUE)
+  expect_match(t$body, "data-ch-on=\"change:b\"", fixed = TRUE)
+  expect_match(t$body, "data-ch-on=\"input\"", fixed = TRUE)
+})
+
 test_that("only registered handlers run", {
   ran <- 0
   t <- new_test_page(\() tags$button(on_click = \() ran <<- ran + 1))

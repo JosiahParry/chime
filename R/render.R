@@ -286,6 +286,7 @@ render_attributes <- function(tag, ctx) {
   )
   names(events) <- sub("^on_", "", names(attribs)[is_event])
 
+  bound <- NULL
   if (any(is_bound)) {
     bound <- bind_input(id, tag, attribs[is_bound], ctx)
     # First, so that the other handlers read the new value.
@@ -298,7 +299,7 @@ render_attributes <- function(tag, ctx) {
     out$html <- paste0(
       out$html,
       write_attribute("data-ch", id),
-      write_events(id, events, ctx)
+      write_events(id, events, ctx, bound = names(bound$events))
     )
   }
   out

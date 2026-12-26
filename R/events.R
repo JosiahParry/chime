@@ -97,7 +97,10 @@ as_handler <- function(x, arg = caller_arg(x), call = caller_env()) {
 # A slot that renders again reuses its ids, and the user may click before the
 # new HTML arrives. Each record therefore stores the first message after which
 # the browser shows it, and an event runs the handler the user saw.
-write_events <- function(id, events, ctx) {
+#
+# `bound` is the type of event that a binding uses. The browser takes the state
+# of such an input from new HTML, even when its attributes stay the same.
+write_events <- function(id, events, ctx, bound = NULL) {
   if (length(events) == 0L) {
     return("")
   }
@@ -119,7 +122,8 @@ write_events <- function(id, events, ctx) {
           "p"
         },
         if (any(vapply(handlers, function(x) x@stop, NA))) "s",
-        if (length(delay)) paste0("d", max(delay))
+        if (length(delay)) paste0("d", max(delay)),
+        if (type %in% bound) "b"
       )
       paste(c(type, flags), collapse = ":")
     },

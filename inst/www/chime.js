@@ -203,11 +203,17 @@
     if (id) elements.set(id, old);
     for (const spec of eventSpecs(old)) listen(spec[0]);
     if (localName(old) === "textarea") {
-      if (old.defaultValue !== fresh.defaultValue) {
+      if (old.defaultValue !== fresh.defaultValue || isBound(old)) {
         old.defaultValue = fresh.defaultValue;
         setProperty(old, "value", fresh.defaultValue);
       }
       return;
+    }
+    // The user may have changed this input since its last HTML, and another
+    // signal may own it now.
+    if (isBound(old) && localName(old) === "input") {
+      if (old.type === "checkbox" || old.type === "radio") setProperty(old, "checked", hasAttribute(fresh, "checked"));
+      else setProperty(old, "value", getAttribute(fresh, "value") ?? "");
     }
     morphChildren(old, null, null, childNodes(fresh));
     // After the children, because a <select> needs its options.
@@ -336,6 +342,8 @@
 
   const eventSpecs = (element) =>
     (getAttribute(element, "data-ch-on") || "").split(" ").filter(Boolean).map((spec) => spec.split(":"));
+
+  const isBound = (element) => eventSpecs(element).some(([, ...flags]) => flags.includes("b"));
 
   const timers = new WeakMap(); // element -> { event type: timer }
   const ownData = new Set(["ch", "chOn", "chValue", "chHidden", "chShown"]);
