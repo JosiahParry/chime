@@ -199,14 +199,17 @@ check_table <- function(name, ctx) {
 }
 
 render_raw <- function(name, children, ctx) {
-  children <- unlist(children, recursive = TRUE)
-  if (any(vapply(children, is.function, NA))) {
+  if (has_slot(children)) {
     cli::cli_abort(c(
       "A {.code <{name}>} element cannot contain a slot.",
       i = if (name == "textarea") "Use {.arg bind_value}."
     ))
   }
   render_all(children, ctx)
+}
+
+has_slot <- function(x) {
+  if (is.list(x)) some(x, has_slot) else is.function(x)
 }
 
 # As an attribute slot, `onclick = \() save()` would save while it renders.

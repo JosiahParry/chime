@@ -69,6 +69,20 @@ test_that("a script cannot contain a slot", {
   expect_snapshot(error = TRUE, render_html(tags$script(\() "x")))
 })
 
+test_that("HTML() in a script or style stays as it is", {
+  expect_match(
+    render_html(tags$script(HTML("a => b && c"), list(HTML("x > 'y'")))),
+    "<script>a => b && cx > 'y'</script>",
+    fixed = TRUE
+  )
+  expect_match(
+    render_html(tags$style(HTML("ul > li {}"), "<b>")),
+    "<style>ul > li {}&lt;b&gt;</style>",
+    fixed = TRUE
+  )
+  expect_error(render_html(tags$script(list("a", \() "b"))), "slot")
+})
+
 test_that("a slot sends only its own patch", {
   a <- signal(1)
   b <- signal("x")
