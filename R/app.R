@@ -121,6 +121,7 @@
       page <- NULL
       early <- list()
       checking <- FALSE
+      closed <- FALSE
       stop_waiting <- later::later(
         function() ws$close(1008L, "No hello"),
         hello_seconds
@@ -144,9 +145,9 @@
             perl = TRUE,
             useBytes = TRUE
           ))
-          opened <- brackets %in% charToRaw("[{")
-          closed <- brackets %in% charToRaw("]}")
-          if (all(cumsum(opened - closed) <= 32)) {
+          opening <- brackets %in% charToRaw("[{")
+          closing <- brackets %in% charToRaw("]}")
+          if (all(cumsum(opening - closing) <= 32)) {
             message <- tryCatch(
               yyjsonr::read_json_str(text),
               error = function(cnd) NULL
@@ -167,6 +168,9 @@
           checking <<- TRUE
           check_visitor(message, req, function(allowed) {
             checking <<- FALSE
+            if (closed) {
+              return()
+            }
             page <<- if (allowed) find_page(message)
             if (is.null(page)) {
               ws$send("{\"gone\":true}")
@@ -195,6 +199,7 @@
       })
 
       ws$onClose(function() {
+        closed <<- TRUE
         stop_waiting()
         # A newer socket may have replaced this one.
         if (!is.null(page) && identical(page$socket, ws)) {

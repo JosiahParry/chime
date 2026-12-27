@@ -919,3 +919,26 @@ test_that("a dependency with any version can load twice", {
   })$page
   expect_identical(as.character(page$dependencies$d$version), "2")
 })
+
+test_that("a socket that closes during a check leaves its page to expire", {
+  skip_if_no_client()
+  withr::local_options(chime.grace_seconds = 0.6)
+  slow <- FALSE
+  wait <- \() {
+    if (slow) {
+      promises::promise(\(resolve, reject) {
+        later::later(\() resolve(NULL), 0.3)
+      })
+    }
+  }
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/", counter, layers = list(wait))
+  )
+  token <- page_token(fetch(url)$text)
+  slow <- TRUE
+  client <- open_client(url, token)
+  run_until(\() FALSE, 0.05)
+  client$socket$close()
+  expect_true(run_until(\() is.null(the$pages[[token]]), 2))
+})
