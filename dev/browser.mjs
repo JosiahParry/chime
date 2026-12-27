@@ -620,6 +620,20 @@ suites.on_upload = async () => {
   check("a handler around the input gets every file", await shows(page, "#names", "a.txt, é b.txt"), await page.text("#names"));
   await page.shot("on_upload");
 
+  const failWith = (status) => page.run(`{ const real = window.fetch; window.fetch = (url, options) => { window.fetch = real; return ${status ? `Promise.resolve(new Response("", { status: ${status} }))` : "Promise.reject(new TypeError())"}; }; }`);
+  await failWith(null);
+  await choose(page, "#csv", [file("lost.csv", "x\n1")]);
+  check("on_upload_error learns of a lost connection", await shows(page, "#names", "lost.csv failed"), await page.text("#names"));
+  await failWith(413);
+  await choose(page, "#csv", [file("large.csv", "x\n1")]);
+  check("and of a refusal", await shows(page, "#names", "large.csv failed 413"), await page.text("#names"));
+  const problem = () => page.run(`document.querySelector("#many").validationMessage`);
+  await failWith(500);
+  await choose(page, "#many", [file("c.txt", "c")]);
+  check("without a handler the input shows a message", await until(async () => (await problem()) === "c.txt did not upload. Choose it again."), await problem());
+  await choose(page, "#many", [file("c.txt", "c")]);
+  check("the same file can go again", await until(async () => /^c.txt,/.test(await page.text("#names")) && (await problem()) === ""), await page.text("#names"));
+
   const late = await open(`${urls.on_upload}/late`);
   check("a page without an on_upload does not load upload.js", !(await hasPart(late)));
   await late.click("button");

@@ -63,13 +63,23 @@
         )
         run_in(page$scope, function() on_cleanup(function() unlink(path)))
         file <- file(path, "wb")
-        on.exit(close(file))
+        is_complete <- FALSE
+        on.exit({
+          close(file)
+          if (!is_complete) unlink(path)
+        })
 
         total <- as.numeric(req$header("content-length") %||% NA)
         size <- 0
         percent <- 0
-        chunk <- await(stream$next_chunk())
-        while (!is.null(chunk)) {
+        repeat {
+          chunk <- await(stream$next_chunk())
+          if (!page$live) {
+            return(doorbell::response("Page closed", status = 404L))
+          }
+          if (is.null(chunk)) {
+            break
+          }
           writeBin(chunk, file)
           size <- size + length(chunk)
           reached <- floor(100 * size / total)
@@ -78,11 +88,8 @@
             event <- list(type = "upload_progress", percent = percent)
             run_handler(page, progress, event)
           }
-          chunk <- await(stream$next_chunk())
-          if (!page$live) {
-            return(doorbell::response("Page closed", status = 404L))
-          }
         }
+        is_complete <- TRUE
 
         # The handler reads the file before this function closes it.
         flush(file)

@@ -372,6 +372,7 @@
     } else if (typeof target.value === "string" && target.type !== "file") {
       out.value = target.value;
     }
+    if (event.type === "upload_error") Object.assign(out, event.detail);
     for (const [name, value] of Object.entries(dataset(element))) {
       if (!ownData.has(name)) out.data[name] = value;
     }

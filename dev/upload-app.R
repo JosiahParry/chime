@@ -14,7 +14,10 @@ app <- function() {
       type = "file",
       accept = ".csv",
       on_upload_progress = \(e) set(percent, e$percent),
-      on_upload = \(e) set(data, read.csv(e$file$path))
+      on_upload = \(e) set(data, read.csv(e$file$path)),
+      on_upload_error = \(e) {
+        set(names, paste(c(e$file$name, "failed", e$status), collapse = " "))
+      }
     ),
     \() bc_progress(percent(), label = "Upload"),
     tags$p(id = "rows", \() paste(NROW(data()), "rows")),

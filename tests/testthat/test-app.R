@@ -942,3 +942,32 @@ test_that("a socket that closes during a check leaves its page to expire", {
   client$socket$close()
   expect_true(run_until(\() is.null(the$pages[[token]]), 2))
 })
+
+test_that("a file that arrives in part goes away", {
+  skip_if_no_client()
+  ran <- FALSE
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/", \() {
+        tags$input(type = "file", on_upload = \() ran <<- TRUE)
+      })
+  )
+  page <- upload_token(url)
+  uploads <- function() list.files(tempdir(), "^upload-.*[.]part$")
+  port <- as.integer(sub("^.*:([0-9]+).*$", "\\1", url))
+  connection <- socketConnection("127.0.0.1", port, open = "r+b")
+  writeBin(
+    charToRaw(paste0(
+      "POST /_chime/upload/",
+      page,
+      "/1?name=a.part HTTP/1.1\r\n",
+      "Host: 127.0.0.1\r\nContent-Length: 1000\r\n\r\nonly this"
+    )),
+    connection
+  )
+  expect_true(run_until(\() length(uploads()) == 1))
+  close(connection)
+  expect_true(run_until(\() length(uploads()) == 0))
+  expect_false(ran)
+  expect_false(is.null(the$pages[[page]]))
+})
