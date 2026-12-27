@@ -43,13 +43,13 @@ const start = (command, args, pattern) =>
     child.on("exit", () => reject(new Error(out)));
   });
 
-// Run an example on a free port.
-const serve = (name) =>
+// Run an app on a free port.
+const serve = (path) =>
   start(
     "Rscript",
     [
       "-e",
-      `serve <- function(app, ...) { s <- doorbell::serve(app, port = 0, block = FALSE); cat("URL:", s$url(), "\\n"); while (TRUE) later::run_now(1) }; source("inst/examples/${name}.R", local = TRUE)`,
+      `serve <- function(app, ...) { s <- doorbell::serve(app, port = 0, block = FALSE); cat("URL:", s$url(), "\\n"); while (TRUE) later::run_now(1) }; source("${path}", local = TRUE)`,
     ],
     /URL: (\S+)/
   );
@@ -633,8 +633,9 @@ const [suite, more] = process.argv.slice(2);
 if (suite && !more) {
   try {
     if (!suites[suite]) throw new Error(`There is no suite "${suite}".`);
+    const example = suite === "upload" ? "inst/skills/chime/upload.R" : `inst/examples/${suite}.R`;
     const own = { dom: "dev/browser-app.R", widgets: "dev/widgets-app.R", on_upload: "dev/upload-app.R" }[suite];
-    if (suite !== "guides") urls[suite] = await (own ? start("Rscript", [own], /URL: (\S+)/) : serve(suite));
+    if (suite !== "guides") urls[suite] = await (own ? start("Rscript", [own], /URL: (\S+)/) : serve(example));
     await connect();
     await suites[suite]();
     if (suite !== "dom" && suite !== "guides") noErrors();
