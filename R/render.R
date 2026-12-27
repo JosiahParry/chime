@@ -316,6 +316,8 @@ render <- function(x, ctx) {
           }
         }
         shown$value <- if (is_choice) isTRUE(event$checked) else value
+        # The user changed the browser's copy.
+        forget_html(ctx)
         set(target, value)
       }
 
@@ -548,8 +550,7 @@ follow_value <- function(ctx, op, id, name, fn, write = identity) {
   follow(function() {
     value <- if (op == "a") format_attribute(name, fn) else fn()
     if (!first && !identical(value, shown$value)) {
-      patch <- list(op, id, name, write(value))
-      if (op == "a") push_patch(ctx, patch) else push_op(ctx$page, patch)
+      push_patch(ctx, list(op, id, name, write(value)))
     }
     # assign() stores a `NULL` as well.
     assign("value", value, envir = shown)

@@ -289,3 +289,28 @@ test_that("a whole number too large for an integer stays a number", {
   t$act("1", type = "input", value = "3000000000")
   expect_identical(n(), 3e9)
 })
+
+test_that("a slot sends an input again after the user or R changed it", {
+  name <- signal("")
+  step <- signal(0)
+  t <- new_test_page(\() {
+    \() {
+      step()
+      tags$div(tags$input(bind_value = name))
+    }
+  })
+  reset <- list(
+    fns = list(\() {
+      set(name, "")
+      set(step, peek(step) + 1)
+    })
+  )
+  t$act("1.1", type = "input", value = "typed")
+  run_handler(t$page, reset, list(type = "click"))
+  expect_identical(vapply(t$patches(), `[[`, "", 1), "h")
+
+  set(name, "from R")
+  t$patches()
+  run_handler(t$page, reset, list(type = "click"))
+  expect_identical(vapply(t$patches(), `[[`, "", 1), "h")
+})
