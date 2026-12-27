@@ -4,6 +4,7 @@
 ^cran-comments\.md$
 ^dev$
 ^docs$
+^_site$
 ^vignettes$
 ^justfile$
 ^pkgdown$

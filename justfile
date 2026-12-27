@@ -23,5 +23,6 @@ browser:
 vendor:
   Rscript -e 'rextendr::vendor_crates()'
 
+# Build the website in _site. dev/site/build.R says what it needs.
 site:
-  Rscript -e 'pkgdown::build_site()'
+  Rscript dev/site/build.R
