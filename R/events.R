@@ -105,14 +105,10 @@ find_handler <- function(page, key, seq) {
   if (length(seen)) seen[[length(seen)]]
 }
 
-# How the message of Rust starts when a value or a scope is gone.
-disposed_message <- "This value was disposed of"
-
 run_handler <- function(page, record, event) {
   on_failure <- function(cnd) {
     # Work that ends after the page closed finds its signals gone.
-    is_late <- !page$live && startsWith(conditionMessage(cnd), disposed_message)
-    if (!is_late) {
+    if (page$live || !is_disposal(cnd)) {
       log_error(cnd, sprintf("`on_%s`", event$type))
     }
   }

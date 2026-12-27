@@ -23,6 +23,7 @@ reference:
       - set
       - memo
       - effect
+      - listen
       - peek
   - title: Views
     desc: Components return views. A function in a view is a slot.

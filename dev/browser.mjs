@@ -348,6 +348,23 @@ const suites = {
     await bo.shot("chat");
   },
 
+  events: async () => {
+    const [one, two] = [await open(urls.events), await open(urls.events)];
+    await one.click("input");
+    await one.type("Tea <b>");
+    await one.press("Enter", "Enter", 13);
+    const first = (page) => page.text("tbody tr td");
+    for (const [name, page] of Object.entries({ "the window that ordered": one, "the other window": two })) {
+      check(`${name} shows the order`, await until(async () => (await first(page)) === "Tea <b>"), await body(page));
+      check(`${name} shows an alert`, await until(async () => /New order: Tea <b>/.test(await page.text("[role=alert]"))), await body(page));
+    }
+    const response = await fetch(new URL("/orders", urls.events), { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"item":"Milk"}' });
+    check("another program can order", response.ok, response.status);
+    check("and every window shows it", (await until(async () => (await first(one)) === "Milk")) && (await until(async () => (await first(two)) === "Milk")), await body(two));
+    const late = await open(urls.events);
+    check("a new window has the earlier orders and no alert", (await late.run(`document.querySelectorAll("tbody tr").length`)) === 2 && (await late.run(`document.querySelector("[role=alert]") === null`)), await body(late));
+    await two.shot("events");
+  },
   theme: async () => {
     const theme = await open(urls.theme);
     const color = () => theme.run(`getComputedStyle(document.querySelector(".app")).backgroundColor`);

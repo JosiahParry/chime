@@ -16,6 +16,11 @@ is_failure <- function(x) {
   inherits(x, "chime_failure")
 }
 
+# Whether Rust reported that a value is gone.
+is_disposal <- function(cnd) {
+  startsWith(conditionMessage(cnd), "This value was disposed of")
+}
+
 raise <- function(x) {
   if (is_failure(x)) {
     throw(x$cnd)
