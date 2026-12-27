@@ -60,13 +60,18 @@ push_op <- function(page, op) {
 
 # Run the waiting effects, then send each page its patches.
 settle <- function() {
-  failure <- tryCatch(flush_effects(), error = function(cnd) {
-    # An interrupt stopped one effect. The ones behind it run when R is idle.
-    later::later(function() {
-      tryCatch(settle(), error = function(cnd) log_error(cnd, "an effect"))
-    })
-    as_failure(cnd)
-  })
+  # An interrupt can stop one effect. The ones behind it, and the patches, then
+  # wait until R is idle. A tryCatch() would make each write 25% slower.
+  stopped <- TRUE
+  on.exit(
+    if (stopped) {
+      later::later(function() {
+        tryCatch(settle(), error = function(cnd) log_error(cnd, "an effect"))
+      })
+    }
+  )
+  failure <- flush_effects()
+  stopped <- FALSE
   if (length(the$outgoing) == 0L || !is_settled()) {
     raise(failure)
     return(invisible())
@@ -77,37 +82,31 @@ settle <- function() {
     pages <- the$outgoing
     the$outgoing <- list()
     for (page in pages) {
-      swaps <- page$swaps
-      changed <- !vapply(
-        names(swaps),
-        function(id) identical(swaps[[id]], page$shown[[id]]),
-        NA
-      )
-      swaps <- swaps[changed]
-      page$shown[names(swaps)] <- swaps
-      ops <- c(
-        page$ops,
-        unname(Map(function(id, part) list("w", id, part), names(swaps), swaps))
-      )
+      ops <- page$ops
       page$ops <- list()
-      page$swaps <- list()
+      swaps <- page$swaps
+      if (length(swaps)) {
+        page$swaps <- list()
+        changed <- !vapply(
+          names(swaps),
+          function(id) identical(swaps[[id]], page$shown[[id]]),
+          NA
+        )
+        swaps <- swaps[changed]
+        page$shown[names(swaps)] <- swaps
+        ops <- c(
+          ops,
+          unname(Map(
+            function(id, part) list("w", id, part),
+            names(swaps),
+            swaps
+          ))
+        )
+      }
 
       if (length(ops)) {
         page$seq <- page$seq + 1
-        message <- list(page$seq, ops, page$edit)
-        text <- tryCatch(to_json(message), error = function(cnd) {
-          # Text that isn't UTF-8, such as from an old file. One page must not
-          # stop the patches of the others.
-          to_json(rapply(
-            message,
-            function(text) {
-              Encoding(text)[Encoding(text) == "bytes"] <- "unknown"
-              iconv(enc2utf8(text), "UTF-8", "UTF-8", sub = "\ufffd")
-            },
-            "character",
-            how = "replace"
-          ))
-        })
+        text <- to_json(list(page$seq, ops, page$edit))
         page$sent[[as.character(page$seq)]] <- text
         # The largest message does not count, so one patch can have any size. chime
         # counts unconfirmed messages, not `ws$buffered()`, because it stores them
@@ -164,7 +163,19 @@ settle <- function() {
   invisible()
 }
 
-to_json <- function(x) yyjsonr::write_json_str(x, auto_unbox = TRUE)
+to_json <- function(x) {
+  text <- yyjsonr::write_json_str(x, json_options)
+  # Text from an old file may not be UTF-8. It must not stop the other pages.
+  if (!validUTF8(text)) {
+    text <- iconv(text, "UTF-8", "UTF-8", sub = "\ufffd")
+  }
+  text
+}
+
+json_options <- yyjsonr::opts_write_json(
+  auto_unbox = TRUE,
+  yyjson_write_flag = yyjsonr::yyjson_write_flag$YYJSON_WRITE_ALLOW_INVALID_UNICODE
+)
 
 # How long a new socket can take to name its page.
 hello_seconds <- 5
