@@ -3,6 +3,7 @@
 #   source(system.file("examples", "board.R", package = "chime"))
 
 library(chime)
+library(doorbell)
 library(basecoat)
 library(htmltools)
 
@@ -92,21 +93,27 @@ board <- function() {
     )
   }
 
-  tags$main(
-    class = "mx-auto grid gap-6 p-8",
-    style = "max-width: 56rem",
-    tags$form(
-      class = "flex gap-2",
-      on_submit = add,
-      bc_input(
-        bind_value = draft,
-        placeholder = "What needs doing?",
-        aria_label = "New task"
+  view(
+    tags$head(tags$title("Board"), bc_deps()),
+    tags$main(
+      class = "mx-auto grid gap-6 p-8",
+      style = "max-width: 56rem",
+      tags$form(
+        class = "flex gap-2",
+        on_submit = add,
+        bc_input(
+          bind_value = draft,
+          placeholder = "What needs doing?",
+          aria_label = "New task"
+        ),
+        bc_button("Add", type = "submit")
       ),
-      bc_button("Add", type = "submit")
-    ),
-    tags$div(class = "grid grid-cols-3 gap-4", lapply(1:3, column))
+      tags$div(class = "grid grid-cols-3 gap-4", lapply(1:3, column))
+    )
   )
 }
 
-run_app(board, title = "Board", head = bc_deps())
+app <- router() |>
+  route_get("/", board)
+
+serve(app, port = 8080, block = TRUE)

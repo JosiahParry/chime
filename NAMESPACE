@@ -19,7 +19,6 @@ export(refetch)
 export(reload_pages)
 export(render_html)
 export(resource)
-export(run_app)
 export(set)
 export(show)
 export(signal)
@@ -39,6 +38,7 @@ importFrom(S7,
   new_class,
   new_generic
 )
+importFrom(coro,await)
 importFrom(htmltools,as.tags)
 importFrom(stats,update)
 useDynLib(chime, .registration = TRUE)

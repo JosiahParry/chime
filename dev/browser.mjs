@@ -43,8 +43,8 @@ const start = (command, args, pattern) =>
     child.on("exit", () => reject(new Error(out)));
   });
 
-// Run an example that has its own router on a free port.
-const serveRouter = (name) =>
+// Run an example on a free port.
+const serve = (name) =>
   start(
     "Rscript",
     [
@@ -56,17 +56,6 @@ const serveRouter = (name) =>
 
 // Run the nth block of code in a guide on a free port.
 const serveGuide = (guide, n) => start("Rscript", ["dev/serve-guide.R", guide, n], /URL: (\S+)/);
-
-// Run an example on a free port.
-const serve = (name) =>
-  start(
-    "Rscript",
-    [
-      "-e",
-      `library(chime); run_app <- function(...) { s <- chime::run_app(..., port = 0, block = FALSE); cat("URL:", s$url(), "\\n"); while (TRUE) later::run_now(1) }; source("inst/examples/${name}.R", local = TRUE)`,
-    ],
-    /URL: (\S+)/
-  );
 
 let ws;
 let id = 0;
@@ -148,7 +137,6 @@ const fill = async (page, selector, text) => {
 const noErrors = () => check("no errors in the browser console", consoleErrors.length === 0, consoleErrors);
 
 // Examples with a router of their own.
-const routers = ["sign-in", "upload", "pages", "ricochet"];
 const urls = {};
 
 const suites = {
@@ -580,11 +568,73 @@ suites.guides = async () => {
   noErrors();
 };
 
+// htmlwidgets draw again when a slot changes, also on a page that had none.
+suites.widgets = async () => {
+  const count = (page, selector) => page.run(`document.querySelectorAll(${JSON.stringify(selector)}).length`);
+  const drawn = (page, selector, n) => until(async () => (await count(page, selector)) === n);
+  const hasPart = (page) => page.run(`!!document.querySelector("script[src*='widgets.js']:not([src*='htmlwidgets.js'])")`);
+
+  const all = await open(urls.widgets);
+  check("a plotly chart draws in a slot", await drawn(all, "#chart .point", 3));
+  check("a DT table draws in a slot", await drawn(all, "#table tbody tr", 3));
+  check("a mapgl map draws in a slot", await drawn(all, "#map canvas", 1));
+  await all.run(`document.querySelector("#still .js-plotly-plot").mark = true`);
+  await all.click("button");
+  check("the chart changes", await drawn(all, "#chart .point", 5), await count(all, "#chart .point"));
+  check("the table changes", await drawn(all, "#table tbody tr", 5), await count(all, "#table tbody tr"));
+  check("the map draws again", await drawn(all, "#map canvas", 1), await count(all, "#map canvas"));
+  check("a widget that did not change stays", await all.run(`document.querySelector("#still .js-plotly-plot").mark === true`));
+  await all.shot("widgets");
+
+  for (const [path, selector, n] of [["chart", ".point", 4], ["table", "tbody tr", 4], ["map", "canvas", 1]]) {
+    const late = await open(`${urls.widgets}/${path}`);
+    check(`a page without a widget does not load widgets.js (${path})`, !(await hasPart(late)));
+    await late.click("button");
+    check(`the first widget of an open page draws (${path})`, await drawn(late, `#late ${selector}`, n), await count(late, `#late ${selector}`));
+  }
+};
+
+// on_upload sends the files somebody chooses. The browser opens real files here.
+suites.on_upload = async () => {
+  const folder = mkdtempSync(join(tmpdir(), "chime-files-"));
+  const file = (name, text) => {
+    writeFileSync(join(folder, name), text);
+    return join(folder, name);
+  };
+  const choose = async (page, selector, files) => {
+    const { result } = await page.call("Runtime.evaluate", { expression: `document.querySelector(${JSON.stringify(selector)})` });
+    await page.call("DOM.setFileInputFiles", { files, objectId: result.objectId });
+  };
+  const shows = (page, selector, text) => until(async () => (await page.text(selector)) === text);
+  const hasPart = (page) => page.run(`!!document.querySelector("script[src*='/upload.js']")`);
+
+  const page = await open(urls.on_upload);
+  const rows = ["name,age", ...Array.from({ length: 50000 }, (_, i) => `person ${i},${i}`)];
+  await choose(page, "#csv", [file("people.csv", rows.join("\n"))]);
+  check("a file reaches its handler", await shows(page, "#rows", "50000 rows"), await page.text("#rows"));
+  const progress = () => page.run(`document.querySelector("[role=progressbar]").getAttribute("aria-valuenow")`);
+  check("the progress bar is full", (await progress()) === "100", await progress());
+  await choose(page, "#csv", [file("two.csv", "x\n1\n2")]);
+  check("a second file does too", await shows(page, "#rows", "2 rows"), await page.text("#rows"));
+  await choose(page, "#many", [file("a.txt", "a"), file("é b.txt", "b")]);
+  check("a handler around the input gets every file", await shows(page, "#names", "a.txt, é b.txt"), await page.text("#names"));
+  await page.shot("on_upload");
+
+  const late = await open(`${urls.on_upload}/late`);
+  check("a page without an on_upload does not load upload.js", !(await hasPart(late)));
+  await late.click("button");
+  await until(() => hasPart(late));
+  await until(() => late.run(`!!document.querySelector("#file")`));
+  await choose(late, "#file", [file("five.txt", "12345")]);
+  check("an input that arrives later uploads too", await shows(late, "#size", "5"), await late.text("#size"));
+};
+
 const [suite, more] = process.argv.slice(2);
 if (suite && !more) {
   try {
     if (!suites[suite]) throw new Error(`There is no suite "${suite}".`);
-    if (suite !== "guides") urls[suite] = await (suite === "dom" ? start("Rscript", ["dev/browser-app.R"], /URL: (\S+)/) : routers.includes(suite) ? serveRouter(suite) : serve(suite));
+    const own = { dom: "dev/browser-app.R", widgets: "dev/widgets-app.R", on_upload: "dev/upload-app.R" }[suite];
+    if (suite !== "guides") urls[suite] = await (own ? start("Rscript", [own], /URL: (\S+)/) : serve(suite));
     await connect();
     await suites[suite]();
     if (suite !== "dom" && suite !== "guides") noErrors();

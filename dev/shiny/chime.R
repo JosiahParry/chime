@@ -26,4 +26,6 @@ app <- function() {
   )
 }
 
-run_app(app, title = "Cars")
+doorbell::router() |>
+  doorbell::route_get("/", app) |>
+  doorbell::serve(port = 8461, block = TRUE)

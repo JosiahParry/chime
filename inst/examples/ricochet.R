@@ -65,5 +65,6 @@ app <- router() |>
 serve(
   app,
   host = Sys.getenv("HOST", "127.0.0.1"),
-  port = as.integer(Sys.getenv("PORT", "8080"))
+  port = as.integer(Sys.getenv("PORT", "8080")),
+  block = TRUE
 )

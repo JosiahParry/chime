@@ -3,6 +3,7 @@
 #   source(system.file("examples", "table.R", package = "chime"))
 
 library(chime)
+library(doorbell)
 library(basecoat)
 library(htmltools)
 
@@ -77,47 +78,53 @@ car_table <- function() {
     )
   }
 
-  tags$main(
-    class = "mx-auto grid max-w-2xl gap-4 p-8",
-    bc_input(
-      type = "search",
-      placeholder = "Search cars",
-      aria_label = "Search cars",
-      bind_value = debounce(search, 200)
-    ),
-    tags$table(
-      class = "table",
-      tags$thead(tags$tr(lapply(names(columns), header))),
-      tags$tbody(\() {
-        .mapply(
-          \(car, mpg, hp, ...) {
-            tags$tr(tags$td(car), tags$td(mpg), tags$td(hp))
-          },
-          rows(),
-          NULL
-        )
-      })
-    ),
-    tags$div(
-      class = "flex items-center justify-between",
-      tags$p(\() paste(n(), "cars, page", current(), "of", pages())),
+  view(
+    tags$head(tags$title("Cars"), bc_deps()),
+    tags$main(
+      class = "mx-auto grid max-w-2xl gap-4 p-8",
+      bc_input(
+        type = "search",
+        placeholder = "Search cars",
+        aria_label = "Search cars",
+        bind_value = debounce(search, 200)
+      ),
+      tags$table(
+        class = "table",
+        tags$thead(tags$tr(lapply(names(columns), header))),
+        tags$tbody(\() {
+          .mapply(
+            \(car, mpg, hp, ...) {
+              tags$tr(tags$td(car), tags$td(mpg), tags$td(hp))
+            },
+            rows(),
+            NULL
+          )
+        })
+      ),
       tags$div(
-        class = "flex gap-2",
-        bc_button(
-          variant = "outline",
-          disabled = \() current() == 1,
-          on_click = \() set(page, current() - 1),
-          "Previous"
-        ),
-        bc_button(
-          variant = "outline",
-          disabled = \() current() == pages(),
-          on_click = \() set(page, current() + 1),
-          "Next"
+        class = "flex items-center justify-between",
+        tags$p(\() paste(n(), "cars, page", current(), "of", pages())),
+        tags$div(
+          class = "flex gap-2",
+          bc_button(
+            variant = "outline",
+            disabled = \() current() == 1,
+            on_click = \() set(page, current() - 1),
+            "Previous"
+          ),
+          bc_button(
+            variant = "outline",
+            disabled = \() current() == pages(),
+            on_click = \() set(page, current() + 1),
+            "Next"
+          )
         )
       )
     )
   )
 }
 
-run_app(car_table, title = "Cars", head = bc_deps())
+app <- router() |>
+  route_get("/", car_table)
+
+serve(app, port = 8080, block = TRUE)

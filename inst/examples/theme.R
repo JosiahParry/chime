@@ -3,6 +3,7 @@
 #   source(system.file("examples", "theme.R", package = "chime"))
 
 library(chime)
+library(doorbell)
 library(htmltools)
 
 # The CSS function light-dark() returns one of two colors, and `color-scheme`
@@ -32,15 +33,21 @@ theme_select <- function() {
   )
 }
 
-app <- function() {
+home <- function() {
   # Provide the signal and not its value, so that components can change it.
   theme <- provide_context("theme", signal("light dark"))
-  tags$div(
-    class = "app",
-    style = \() paste("color-scheme:", theme()),
-    tags$h1("Settings"),
-    theme_select()
+  view(
+    tags$head(tags$title("Theme"), styles),
+    tags$div(
+      class = "app",
+      style = \() paste("color-scheme:", theme()),
+      tags$h1("Settings"),
+      theme_select()
+    )
   )
 }
 
-run_app(app, title = "Theme", head = styles)
+app <- router() |>
+  route_get("/", home)
+
+serve(app, port = 8080, block = TRUE)

@@ -105,6 +105,9 @@ write_events <- function(id, events, ctx, bound = NULL) {
     return("")
   }
   types <- unique(names(events))
+  if ("upload" %in% types) {
+    add_dependency(ctx$page, script_part("upload"))
+  }
   specs <- vapply(
     types,
     function(type) {

@@ -617,3 +617,242 @@ test_that("a handler that fails leaves nothing behind", {
   expect_match(fetch(paste0(url, "/page"))$text, "data-chime-page")
   expect_true(is_at_root())
 })
+
+test_that("only a page with an htmlwidget loads widgets.js", {
+  skip_if_no_client()
+  widgets <- htmltools::htmlDependency("htmlwidgets", "1.0", c(href = "/lib"))
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/", \() tags$p(signal(1))) |>
+      doorbell::route_get("/widget", \() view(widgets))
+  )
+  expect_no_match(fetch(url)$text, "widgets.js", fixed = TRUE)
+  text <- fetch(paste0(url, "/widget"))$text
+  src <- sub("^.*src=\"([^\"]+/widgets[.]js)\".*$", "\\1", text)
+  expect_match(fetch(paste0(url, "/", src))$text, "staticRender")
+})
+
+# Sends files the way inst/www/upload.js does.
+send_file <- function(
+  url,
+  page,
+  path,
+  element = "1",
+  headers = list(),
+  query = paste0("?name=", curl::curl_escape(basename(path)))
+) {
+  handle <- curl::new_handle()
+  bytes <- readBin(path, "raw", file.size(path))
+  curl::handle_setopt(
+    handle,
+    post = TRUE,
+    postfieldsize = length(bytes),
+    postfields = bytes
+  )
+  headers <- c(list(`Content-Type` = "text/csv"), headers)
+  curl::handle_setheaders(handle, .list = headers)
+  out <- NULL
+  curl::curl_fetch_multi(
+    paste0(url, "/_chime/upload/", page, "/", element, query),
+    done = function(value) out <<- value,
+    handle = handle
+  )
+  run_until(function() {
+    curl::multi_run(timeout = 0, poll = TRUE)
+    !is.null(out)
+  })
+  out$status_code
+}
+
+local_csv <- function(text = "x\n1\n2", env = parent.frame()) {
+  withr::local_tempfile(lines = text, fileext = ".csv", .local_envir = env)
+}
+
+upload_token <- function(url) page_token(fetch(url)$text)
+
+test_that("on_upload gets the file and its path", {
+  skip_if_no_client()
+  event <- NULL
+  rows <- signal(0)
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/", \() {
+        view(
+          tags$input(
+            type = "file",
+            on_upload = \(e) {
+              event <<- e
+              set(rows, nrow(read.csv(e$file$path)))
+            }
+          ),
+          tags$p(rows)
+        )
+      })
+  )
+  page <- upload_token(url)
+  client <- open_client(url, page)
+  csv <- local_csv()
+  expect_identical(send_file(url, page, csv), 204L)
+  expect_true(client$wait(1))
+  expect_match(client$messages[[1]], "2", fixed = TRUE)
+
+  expect_identical(event$type, "upload")
+  expect_named(event$file, c("name", "type", "size", "path"))
+  expect_identical(event$file$name, basename(csv))
+  expect_identical(event$file$type, "text/csv")
+  expect_equal(event$file$size, file.size(csv))
+  expect_match(event$file$path, "[.]csv$")
+  expect_identical(readLines(event$file$path), readLines(csv))
+})
+
+test_that("on_upload_progress runs once per percent, before on_upload", {
+  skip_if_no_client()
+  events <- list()
+  record <- \(e) events[[length(events) + 1]] <<- e
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/", \() {
+        tags$input(
+          type = "file",
+          on_upload = record,
+          on_upload_progress = record
+        )
+      })
+  )
+  page <- upload_token(url)
+  big <- withr::local_tempfile()
+  writeBin(as.raw(sample(0:255, 5e6, TRUE)), big)
+  expect_identical(send_file(url, page, big), 204L)
+  last <- events[[length(events)]]
+  expect_identical(last$type, "upload")
+  expect_identical(tools::md5sum(last$file$path)[[1]], tools::md5sum(big)[[1]])
+  percents <- vapply(events[-length(events)], \(e) e$percent, 0)
+  expect_gt(length(percents), 1)
+  expect_true(all(diff(percents) > 0))
+  expect_equal(percents[[length(percents)]], 100)
+
+  # An empty file has no progress.
+  events <- list()
+  empty <- withr::local_tempfile(lines = character())
+  expect_identical(send_file(url, page, empty), 204L)
+  expect_length(events, 1)
+  expect_equal(events[[1]]$file$size, 0)
+  expect_true(file.exists(events[[1]]$file$path))
+})
+
+test_that("an upload stops when its page closes", {
+  skip_if_no_client()
+  ran <- FALSE
+  page <- NULL
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/", \() {
+        tags$input(
+          type = "file",
+          on_upload = \() ran <<- TRUE,
+          on_upload_progress = \() close_page(the$pages[[page]])
+        )
+      })
+  )
+  page <- upload_token(url)
+  expect_identical(send_file(url, page, local_csv()), 404L)
+  expect_false(ran)
+})
+
+test_that("the files of a page go away with it", {
+  skip_if_no_client()
+  path <- NULL
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/", \() {
+        tags$input(type = "file", on_upload = \(e) path <<- e$file$path)
+      })
+  )
+  page <- upload_token(url)
+  send_file(url, page, local_csv())
+  expect_true(file.exists(path))
+  close_page(the$pages[[page]])
+  expect_false(file.exists(path))
+})
+
+test_that("an upload needs an open page and an on_upload", {
+  skip_if_no_client()
+  ran <- 0
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/", \() {
+        view(
+          tags$input(type = "file", on_upload = \() ran <<- ran + 1),
+          tags$button(on_click = \() ran <<- ran + 100)
+        )
+      })
+  )
+  page <- upload_token(url)
+  csv <- local_csv()
+  expect_identical(send_file(url, "none", csv), 404L)
+  expect_identical(send_file(url, page, csv, element = "2"), 404L)
+  other <- list(Origin = "https://example.com")
+  expect_identical(send_file(url, page, csv, headers = other), 403L)
+  expect_equal(ran, 0)
+  expect_identical(send_file(url, page, csv), 204L)
+  expect_equal(ran, 1)
+  expect_identical(send_file(url, page, csv, query = ""), 400L)
+  expect_equal(ran, 1)
+})
+
+test_that("an upload repeats the check of its route", {
+  skip_if_no_client()
+  allowed <- TRUE
+  later <- FALSE
+  ran <- 0
+  check <- function(req) {
+    refusal <- if (!allowed) doorbell::response("No", status = 403L)
+    if (later) promises::promise_resolve(refusal) else refusal
+  }
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get(
+        "/",
+        \() tags$input(type = "file", on_upload = \() ran <<- ran + 1),
+        layers = list(check)
+      )
+  )
+  page <- upload_token(url)
+  csv <- local_csv()
+  for (later in c(FALSE, TRUE)) {
+    allowed <- TRUE
+    expect_identical(send_file(url, page, csv), 204L)
+    allowed <- FALSE
+    expect_identical(send_file(url, page, csv), 403L)
+  }
+  expect_equal(ran, 2)
+})
+
+test_that("an error in on_upload leaves the page open", {
+  skip_if_no_client()
+  log <- local_log()
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/", \() {
+        tags$input(type = "file", on_upload = \() stop("broken file"))
+      })
+  )
+  page <- upload_token(url)
+  expect_identical(send_file(url, page, local_csv()), 204L)
+  expect_match(log$text, "broken file")
+  expect_false(is.null(the$pages[[page]]))
+})
+
+test_that("only a page with an on_upload loads upload.js", {
+  page <- new_test_page(\() tags$button(on_click = \() NULL))$page
+  expect_null(page$dependencies[["chime-upload"]])
+
+  shown <- signal(FALSE)
+  test <- new_test_page(\() {
+    \() if (shown()) tags$input(type = "file", on_upload = \() NULL)
+  })
+  expect_null(test$page$dependencies[["chime-upload"]])
+  set(shown, TRUE)
+  ops <- test$patches()
+  expect_true(any(vapply(ops, \(op) grepl("upload.js", op[[2]]), NA)))
+})

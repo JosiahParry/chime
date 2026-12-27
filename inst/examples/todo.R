@@ -3,6 +3,7 @@
 #   source(system.file("examples", "todo.R", package = "chime"))
 
 library(chime)
+library(doorbell)
 library(htmltools)
 
 styles <- tags$style(HTML(
@@ -72,26 +73,32 @@ todo_app <- function() {
   })
   n_open <- memo(\() sum(!vapply(todos(), \(todo) todo$done, NA)))
 
-  tags$main(
-    tags$h1("Todos"),
-    tags$form(
-      on_submit = add,
-      tags$input(
-        id = "draft",
-        bind_value = draft,
-        placeholder = "What is next?",
-        `aria-label` = "New todo"
+  view(
+    tags$head(tags$title("Todos"), styles),
+    tags$main(
+      tags$h1("Todos"),
+      tags$form(
+        on_submit = add,
+        tags$input(
+          id = "draft",
+          bind_value = draft,
+          placeholder = "What is next?",
+          `aria-label` = "New todo"
+        ),
+        tags$button(disabled = \() !nzchar(trimws(draft())), "Add")
       ),
-      tags$button(disabled = \() !nzchar(trimws(draft())), "Add")
-    ),
-    tags$select(
-      bind_value = filter,
-      `aria-label` = "Filter",
-      lapply(c("all", "open", "done"), \(x) tags$option(value = x, x))
-    ),
-    tags$ul(\() lapply(visible(), todo_row, toggle, remove)),
-    tags$p(n_open, " open")
+      tags$select(
+        bind_value = filter,
+        `aria-label` = "Filter",
+        lapply(c("all", "open", "done"), \(x) tags$option(value = x, x))
+      ),
+      tags$ul(\() lapply(visible(), todo_row, toggle, remove)),
+      tags$p(n_open, " open")
+    )
   )
 }
 
-run_app(todo_app, title = "Todos", head = styles)
+app <- router() |>
+  route_get("/", todo_app)
+
+serve(app, port = 8080, block = TRUE)

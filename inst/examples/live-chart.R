@@ -3,6 +3,7 @@
 #   source(system.file("examples", "live-chart.R", package = "chime"))
 
 library(chime)
+library(doorbell)
 library(basecoat)
 library(htmltools)
 
@@ -47,21 +48,27 @@ monitor <- function() {
   shown <- \() paused() %||% readings()
   toggle <- \() set(paused, if (is.null(paused())) readings())
 
-  tags$main(
-    class = "mx-auto max-w-2xl p-8",
-    bc_card(
-      bc_card_header(
-        "Temperature",
-        tags$p(\() sprintf("%.1f \u00b0C", shown()[60]))
-      ),
-      bc_card_body(line_chart(shown)),
-      bc_card_footer(bc_button(
-        variant = "outline",
-        on_click = toggle,
-        \() if (is.null(paused())) "Pause" else "Continue"
-      ))
+  view(
+    tags$head(tags$title("Temperature"), bc_deps()),
+    tags$main(
+      class = "mx-auto max-w-2xl p-8",
+      bc_card(
+        bc_card_header(
+          "Temperature",
+          tags$p(\() sprintf("%.1f \u00b0C", shown()[60]))
+        ),
+        bc_card_body(line_chart(shown)),
+        bc_card_footer(bc_button(
+          variant = "outline",
+          on_click = toggle,
+          \() if (is.null(paused())) "Pause" else "Continue"
+        ))
+      )
     )
   )
 }
 
-run_app(monitor, title = "Temperature", head = bc_deps())
+app <- router() |>
+  route_get("/", monitor)
+
+serve(app, port = 8080, block = TRUE)

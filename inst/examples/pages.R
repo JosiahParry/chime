@@ -89,4 +89,4 @@ app <- router() |>
   route_get("/species/{name}", species_page) |>
   route_get("/votes", votes_page)
 
-serve(app, port = 8080)
+serve(app, port = 8080, block = TRUE)

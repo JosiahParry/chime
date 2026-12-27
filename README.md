@@ -18,10 +18,11 @@ pak::pak("JosiahParry/chime")
 
 ```r
 library(chime)
+library(doorbell)
 library(htmltools)
 
-counter <- function(start = 0) {
-  count <- signal(start)
+counter <- function() {
+  count <- signal(0)
 
   view(
     tags$button(on_click = \() set(count, count() + 1), "Add one"),
@@ -29,7 +30,9 @@ counter <- function(start = 0) {
   )
 }
 
-run_app(counter, title = "Counter")
+router() |>
+  route_get("/", counter) |>
+  serve()
 ```
 
 chime calls `counter()` once for each visitor and sends complete HTML.
@@ -144,7 +147,6 @@ source(system.file("examples", "todo.R", package = "chime"))
 
 - [Share state between components and visitors](https://josiahparry.github.io/chime/articles/state.html)
 - [Keep the page working during slow code](https://josiahparry.github.io/chime/articles/slow-code.html)
-- [Compare chime with Shiny](https://josiahparry.github.io/chime/articles/shiny.html)
 
 ## Limits
 
@@ -155,4 +157,4 @@ source(system.file("examples", "todo.R", package = "chime"))
 - An app needs JavaScript in the browser.
   Without it, visitors see the first HTML and cannot interact with it.
 - A page checks the user when it opens and when it reconnects.
-  Call `reload_pages()` when a user signs out, as `?run_app` shows.
+  Call `reload_pages()` when a user signs out, as `?chime` shows.

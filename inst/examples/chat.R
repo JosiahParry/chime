@@ -3,6 +3,7 @@
 #   source(system.file("examples", "chat.R", package = "chime"))
 
 library(chime)
+library(doorbell)
 library(basecoat)
 library(htmltools)
 
@@ -80,11 +81,17 @@ room <- function(name) {
 
 chat <- function() {
   name <- signal(NULL)
-  tags$main(
-    class = "mx-auto grid max-w-lg gap-4 p-8",
-    tags$h1(class = "text-2xl font-semibold", "Chat"),
-    \() if (is.null(name())) join_form(name) else room(name())
+  view(
+    tags$head(tags$title("Chat"), bc_deps()),
+    tags$main(
+      class = "mx-auto grid max-w-lg gap-4 p-8",
+      tags$h1(class = "text-2xl font-semibold", "Chat"),
+      \() if (is.null(name())) join_form(name) else room(name())
+    )
   )
 }
 
-run_app(chat, title = "Chat", head = bc_deps())
+app <- router() |>
+  route_get("/", chat)
+
+serve(app, port = 8080, block = TRUE)

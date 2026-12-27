@@ -3,6 +3,7 @@
 #   source(system.file("examples", "form.R", package = "chime"))
 
 library(chime)
+library(doorbell)
 library(basecoat)
 library(htmltools)
 
@@ -59,34 +60,40 @@ booking_form <- function() {
     }
   }
 
-  tags$main(
-    class = "mx-auto max-w-md p-8",
-    bc_card(
-      bc_card_header("Book a table"),
-      bc_card_body(tags$form(
-        class = "grid gap-4",
-        novalidate = NA,
-        on_submit = submit,
-        text_field("name", "Name", name, errors),
-        text_field("email", "Email", email, errors, type = "email"),
-        text_field("guests", "Guests", guests, errors, type = "number"),
-        bc_button(
-          type = "submit",
-          disabled = \() length(errors()) > 0 || is_pending(save),
-          \() if (is_pending(save)) "Saving..." else "Book"
-        )
-      )),
-      bc_card_footer(show(
-        \() !is.null(save()),
-        \() {
-          tags$p(
-            role = "status",
-            paste0("Booked for ", save()$name, " and ", save()$guests, ".")
+  view(
+    tags$head(tags$title("Book a table"), bc_deps()),
+    tags$main(
+      class = "mx-auto max-w-md p-8",
+      bc_card(
+        bc_card_header("Book a table"),
+        bc_card_body(tags$form(
+          class = "grid gap-4",
+          novalidate = NA,
+          on_submit = submit,
+          text_field("name", "Name", name, errors),
+          text_field("email", "Email", email, errors, type = "email"),
+          text_field("guests", "Guests", guests, errors, type = "number"),
+          bc_button(
+            type = "submit",
+            disabled = \() length(errors()) > 0 || is_pending(save),
+            \() if (is_pending(save)) "Saving..." else "Book"
           )
-        }
-      ))
+        )),
+        bc_card_footer(show(
+          \() !is.null(save()),
+          \() {
+            tags$p(
+              role = "status",
+              paste0("Booked for ", save()$name, " and ", save()$guests, ".")
+            )
+          }
+        ))
+      )
     )
   )
 }
 
-run_app(booking_form, title = "Book a table", head = bc_deps())
+app <- router() |>
+  route_get("/", booking_form)
+
+serve(app, port = 8080, block = TRUE)

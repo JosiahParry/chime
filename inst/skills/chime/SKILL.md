@@ -11,17 +11,20 @@ chime runs it once, and later runs only its slots.
 
 ```r
 library(chime)
+library(doorbell)
 library(htmltools)
 
-counter <- function(start = 0) {
-  count <- signal(start)
+counter <- function() {
+  count <- signal(0)
   view(
     tags$button(on_click = \() set(count, count() + 1), "Add one"),
     tags$p("Count: ", count)
   )
 }
 
-run_app(counter, title = "Counter")
+router() |>
+  route_get("/", counter) |>
+  serve()
 ```
 
 ## Rules

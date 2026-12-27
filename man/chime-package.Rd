@@ -8,6 +8,105 @@
 \description{
 Builds web pages from signals, memos, effects, and resources. A component is a function that returns a view, and a function inside a view is a slot. When a value changes, 'chime' renders the slots that read it and sends each browser the difference over a WebSocket. Binds the 'reactive_graph' crate from the 'Leptos' framework and serves pages with 'doorbell'.
 }
+\details{
+Return tags or a \code{\link[=view]{view()}} from a \code{\link[doorbell:route_get]{doorbell::route_get()}} handler. If they
+contain a signal, a function or an event handler, chime keeps the page
+connected to R. Other tags become plain HTML.
+
+Load chime before you call \code{doorbell::serve()}.
+
+chime calls the handler for every visit, so each browser tab has its own
+signals. The first response is complete HTML. The page then opens a WebSocket
+for events and patches.
+
+When a tab closes, chime waits 30 seconds for it to return and then disposes
+of everything the page created.
+
+A route with a \code{cache} can't answer with a live page.
+
+Tags without anything live lose what is in \code{tags$head()}, such as the title
+and the stylesheets. Return a \code{\link[=view]{view()}} to get a complete page.
+
+Set the title and the language with tags:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{tags$html(lang = "nb", tags$head(tags$title("Hjem")), ...)
+}\if{html}{\out{</div>}}
+}
+\section{Handlers that wait}{
+
+A handler can return a promise. Build the page in a function inside \code{\link[=view]{view()}}:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{function(req) \{
+  promises::then(find_user(req), \\(user) view(\\() profile(user)))
+\}
+}\if{html}{\out{</div>}}
+
+chime can't tell which visit \code{profile(user)} belongs to without that function.
+Its signals and effects then stay in memory until R stops.
+}
+
+\section{Sign-in}{
+
+Give \code{\link[doorbell:route_get]{doorbell::route_get()}} a function in \code{layers} to decide who can open a
+page. chime runs the same check when the page's socket connects.
+
+Call \code{provide_context("user", user)} in the handler, so that any component can
+call \code{use_context("user")}. \code{\link[=use_context]{use_context()}} also finds every value from
+\code{\link[doorbell:add_state]{doorbell::add_state()}}.
+
+A page reads its user once, when it loads. Call \code{\link[=reload_pages]{reload_pages()}} when that
+user signs out.
+
+Write the sign-in form with \code{method = "post"} and without \code{on_submit}, and
+answer it with \code{\link[doorbell:route_post]{doorbell::route_post()}}. Only a response can set a cookie, so
+an event handler can't sign anyone in.
+}
+
+\section{Closed pages}{
+
+If chime closes the page of an open tab, the browser loads it again. If that
+happens twice in five seconds, the tab shows a message instead, in an
+element with the class \code{chime-closed}.
+}
+
+\section{Options}{
+
+\itemize{
+\item \code{chime.grace_seconds}: how long a page waits for its browser. The default
+is 30.
+\item \code{chime.silent_seconds}: how long chime keeps a page whose browser is
+connected and sends nothing. The default is 600. An open tab sends a
+message at least once a minute.
+\item \code{chime.max_pages}: how many pages can be open at once. The default is 1000.
+At the limit, a new page replaces the oldest one whose browser never
+connected. If there is none, the visitor gets a 503 response.
+\item \code{chime.max_message_bytes}: the largest message a browser can send. The
+default is one million.
+\item \code{chime.max_backlog_bytes}: how many bytes of patches chime stores for a
+browser that is away. The default is one million. A connected browser
+that does not confirm its patches gets ten times as much. The largest
+patch does not count.
+\item \code{chime.origins}: other origins, such as \code{"https://example.com"}, whose pages
+may open a socket. chime always accepts the host that serves the page.
+}
+}
+
+\examples{
+library(doorbell)
+
+home <- function() {
+  count <- signal(0)
+  htmltools::tags$button(on_click = \() set(count, count() + 1), count)
+}
+
+server <- router() |>
+  route_get("/", home) |>
+  route_get("/health", "ok") |>
+  serve(port = 0, block = FALSE)
+
+server$url()
+server$stop()
+}
 \seealso{
 Useful links:
 \itemize{

@@ -30,7 +30,7 @@ const start = (command, args, pattern) =>
 // Print the size of the R heap four times a second.
 const report = `report <- function() { cat("MB", sum(gc(full = TRUE)[, 2]), "\\n"); later::later(report, 0.25) }; report();`;
 const apps = {
-  chime: `${report} library(chime); run_app <- function(...) chime::run_app(..., port = 8461, block = TRUE); source("dev/shiny/chime.R", local = TRUE)`,
+  chime: `${report} source("dev/shiny/chime.R", local = TRUE)`,
   shiny: `${report} shiny::runApp(source("dev/shiny/shiny.R")$value, port = 8462, launch.browser = FALSE)`,
 };
 const pattern = { chime: /Serving on <?(http[^\s>]+)/, shiny: /Listening on (\S+)/ };

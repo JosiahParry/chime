@@ -39,7 +39,7 @@ such as \verb{\\() toolbar()}, when the component needs a context from there.
 
 \code{provide_context()} is an error outside a page, such as in a layer or in the
 callback of a promise, because every visitor would find the value. See
-\code{\link[=run_app]{run_app()}} for handlers that wait.
+\link[=chime-package]{chime} for handlers that wait.
 }
 \examples{
 toolbar <- function() {

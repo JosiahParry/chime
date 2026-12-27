@@ -7,13 +7,12 @@ ends <- which(lines == "```")
 code <- lines[seq(from + 1, min(ends[ends > from]) - 1)]
 
 library(chime)
-run <- function(server) {
+serve_guide <- function(app) {
+  server <- doorbell::serve(app, port = 0, block = FALSE)
   cat("URL:", server$url(), "\n")
   while (TRUE) {
     later::run_now(1)
   }
 }
-run_app <- function(...) run(chime::run_app(..., port = 0, block = FALSE))
-serve_guide <- function(app) run(doorbell::serve(app, port = 0, block = FALSE))
 # The code attaches doorbell, which would hide a serve() from here.
 eval(parse(text = sub("^  serve\\(\\)$", "  serve_guide()", code)))

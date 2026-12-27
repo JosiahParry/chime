@@ -96,7 +96,7 @@ on_cleanup <- function(fn) {
 #'
 #' `provide_context()` is an error outside a page, such as in a layer or in the
 #' callback of a promise, because every visitor would find the value. See
-#' [run_app()] for handlers that wait.
+#' [chime][chime-package] for handlers that wait.
 #' @export
 #' @examples
 #' toolbar <- function() {

@@ -1,5 +1,6 @@
 ---
 title: Share state between components and visitors
+description: Choose whether a value belongs to one tab, one page, or every visitor.
 ---
 
 Where you create a signal decides who sees it and when it ends.
@@ -16,6 +17,7 @@ A component runs once for each visit, so its signals belong to one tab.
 
 ```r
 library(chime)
+library(doorbell)
 library(htmltools)
 
 counter <- function() {
@@ -23,7 +25,9 @@ counter <- function() {
   tags$button(on_click = \() set(count, count() + 1), "Clicked ", count)
 }
 
-run_app(counter)
+router() |>
+  route_get("/", counter) |>
+  serve()
 ```
 
 ## Every visitor
@@ -33,6 +37,7 @@ A click in one browser then changes the page in all of them.
 
 ```r
 library(chime)
+library(doorbell)
 library(htmltools)
 
 total <- signal(0)
@@ -41,7 +46,9 @@ counter <- function() {
   tags$button(on_click = \() set(total, total() + 1), "Clicked ", total)
 }
 
-run_app(counter)
+router() |>
+  route_get("/", counter) |>
+  serve()
 ```
 
 R stops at the end of the script, and the signal with it.
@@ -53,6 +60,7 @@ Pass a signal as an argument to the components that need it.
 
 ```r
 library(chime)
+library(doorbell)
 library(htmltools)
 
 search_box <- function(query) {
@@ -63,12 +71,14 @@ results <- function(query) {
   tags$ul(\() lapply(grep(query(), month.name, value = TRUE), tags$li))
 }
 
-app <- function() {
+home <- function() {
   query <- signal("")
   tags$main(search_box(query), results(query))
 }
 
-run_app(app)
+router() |>
+  route_get("/", home) |>
+  serve()
 ```
 
 When many components need the same value, provide it once.
@@ -76,6 +86,7 @@ Provide the signal and not its value, so that components can follow and change i
 
 ```r
 library(chime)
+library(doorbell)
 library(htmltools)
 
 save_button <- function() {
@@ -83,7 +94,7 @@ save_button <- function() {
   tags$button(disabled = locked, "Save")
 }
 
-app <- function() {
+home <- function() {
   locked <- provide_context("locked", signal(FALSE))
   tags$main(
     tags$button(on_click = \() set(locked, !locked()), "Lock"),
@@ -91,7 +102,9 @@ app <- function() {
   )
 }
 
-run_app(app)
+router() |>
+  route_get("/", home) |>
+  serve()
 ```
 
 ## One visitor in several tabs

@@ -1,120 +1,3 @@
-#' Live pages
-#'
-#' Return tags or a [view()] from a [doorbell::route_get()] handler. If they
-#' contain a signal, a function or an event handler, chime keeps the page
-#' connected to R. Other tags become plain HTML.
-#'
-#' `run_app()` serves one page on its own.
-#'
-#' @param app Function without arguments. Returns a view.
-#' @param title String. The title of the page.
-#' @param head Tags for the `<head>`, such as a stylesheet, or `NULL`.
-#' @param host,port,block Where to listen, and whether to block R. See
-#'   `doorbell::serve()`.
-#' @return The doorbell server, invisibly.
-#' @details
-#' Load chime before you call `doorbell::serve()`.
-#'
-#' chime calls the handler for every visit, so each browser tab has its own
-#' signals. The first response is complete HTML. The page then opens a WebSocket
-#' for events and patches.
-#'
-#' When a tab closes, chime waits 30 seconds for it to return and then disposes
-#' of everything the page created.
-#'
-#' A route with a `cache` can't answer with a live page.
-#'
-#' Tags without anything live lose what is in `tags$head()`, such as the title
-#' and the stylesheets. Return a [view()] to get a complete page.
-#'
-#' Set the title and the language with tags:
-#'
-#' ```r
-#' tags$html(lang = "nb", tags$head(tags$title("Hjem")), ...)
-#' ```
-#'
-#' @section Handlers that wait:
-#' A handler can return a promise. Build the page in a function inside [view()]:
-#'
-#' ```r
-#' function(req) {
-#'   promises::then(find_user(req), \(user) view(\() profile(user)))
-#' }
-#' ```
-#'
-#' chime can't tell which visit `profile(user)` belongs to without that function.
-#' Its signals and effects then stay in memory until R stops.
-#'
-#' @section Sign-in:
-#' Give [doorbell::route_get()] a function in `layers` to decide who can open a
-#' page. chime runs the same check when the page's socket connects.
-#'
-#' Call `provide_context("user", user)` in the handler, so that any component can
-#' call `use_context("user")`. [use_context()] also finds every value from
-#' [doorbell::add_state()].
-#'
-#' A page reads its user once, when it loads. Call [reload_pages()] when that
-#' user signs out.
-#'
-#' Write the sign-in form with `method = "post"` and without `on_submit`, and
-#' answer it with [doorbell::route_post()]. Only a response can set a cookie, so
-#' an event handler can't sign anyone in.
-#'
-#' @section Closed pages:
-#' If chime closes the page of an open tab, the browser loads it again. If that
-#' happens twice in five seconds, the tab shows a message instead, in an
-#' element with the class `chime-closed`.
-#'
-#' @section Options:
-#' * `chime.grace_seconds`: how long a page waits for its browser. The default
-#'   is 30.
-#' * `chime.silent_seconds`: how long chime keeps a page whose browser is
-#'   connected and sends nothing. The default is 600. An open tab sends a
-#'   message at least once a minute.
-#' * `chime.max_pages`: how many pages can be open at once. The default is 1000.
-#'   At the limit, a new page replaces the oldest one whose browser never
-#'   connected. If there is none, the visitor gets a 503 response.
-#' * `chime.max_message_bytes`: the largest message a browser can send. The
-#'   default is one million.
-#' * `chime.max_backlog_bytes`: how many bytes of patches chime stores for a
-#'   browser that is away. The default is one million. A connected browser
-#'   that does not confirm its patches gets ten times as much. The largest
-#'   patch does not count.
-#' * `chime.origins`: other origins, such as `"https://example.com"`, whose pages
-#'   may open a socket. chime always accepts the host that serves the page.
-#' @export
-#' @examples
-#' library(doorbell)
-#'
-#' home <- function() {
-#'   count <- signal(0)
-#'   htmltools::tags$button(on_click = \() set(count, count() + 1), count)
-#' }
-#'
-#' server <- router() |>
-#'   route_get("/", home) |>
-#'   route_get("/health", "ok") |>
-#'   serve(port = 0, block = FALSE)
-#'
-#' server$url()
-#' server$stop()
-run_app <- function(
-  app,
-  title = "chime",
-  head = NULL,
-  host = "127.0.0.1",
-  port = 8080L,
-  block = !interactive()
-) {
-  check_function(app)
-  check_string(title)
-  doorbell::router() |>
-    doorbell::route_get("/", function() {
-      view(htmltools::tags$head(htmltools::tags$title(title), head), app())
-    }) |>
-    doorbell::serve(host = host, port = port, block = block)
-}
-
 # What every doorbell server answers for chime. See doorbell::register_pages().
 page_routes <- function() {
   doorbell::router() |>
@@ -122,6 +5,84 @@ page_routes <- function() {
     doorbell::route_get(
       "/lib/{library}/{*file}",
       function(req) serve_library(req$params$library, req$params$file)
+    ) |>
+    # inst/www/upload.js posts each file for an `on_upload` handler here. The
+    # handlers change the page through the socket, like any other handler.
+    doorbell::route_post(
+      "/upload/{page}/{element}",
+      doorbell::stream_request(coro::async(function(req, stream) {
+        page <- find_page(req$params)
+        # coro can't assign the value of an `if`.
+        upload <- NULL
+        if (!is.null(page)) {
+          key <- paste0(req$params$element, ":upload")
+          upload <- find_handler(page, key, page$seq)
+        }
+        if (is.null(upload)) {
+          return(doorbell::response("Not found", status = 404L))
+        }
+        name <- req$query$name
+        if (!is_string(name)) {
+          return(doorbell::response("No file name", status = 400L))
+        }
+        key <- paste0(req$params$element, ":upload_progress")
+        progress <- find_handler(page, key, page$seq)
+
+        # The name comes from the browser, so only its extension is in the path.
+        extension <- tools::file_ext(name)
+        path <- tempfile(
+          "upload-",
+          fileext = if (nzchar(extension)) paste0(".", extension) else ""
+        )
+        run_in(page$scope, function() on_cleanup(function() unlink(path)))
+        file <- file(path, "wb")
+        on.exit(close(file))
+
+        total <- as.numeric(req$header("content-length") %||% NA)
+        size <- 0
+        percent <- 0
+        chunk <- await(stream$next_chunk())
+        while (!is.null(chunk)) {
+          writeBin(chunk, file)
+          size <- size + length(chunk)
+          reached <- floor(100 * size / total)
+          if (!is.null(progress) && isTRUE(reached > percent)) {
+            percent <- reached
+            event <- list(type = "upload_progress", percent = percent)
+            run_handler(page, progress, event)
+          }
+          chunk <- await(stream$next_chunk())
+          if (!page$live) {
+            return(doorbell::response("Page closed", status = 404L))
+          }
+        }
+
+        # The handler reads the file before this function closes it.
+        flush(file)
+        file_type <- req$header("content-type") %||% "application/octet-stream"
+        received <- list(
+          name = name,
+          type = file_type,
+          size = size,
+          path = path
+        )
+        run_handler(page, upload, list(type = "upload", file = received))
+        doorbell::response("", status = 204L)
+      })),
+      layers = list(function(req) {
+        origins <- getOption("chime.origins", character())
+        origin <- req$header("origin")
+        if (!is_allowed_origin(origin, req$header("host"), origins)) {
+          return(doorbell::response("Origin not allowed", status = 403L))
+        }
+        promises::promise(function(resolve, reject) {
+          check_visitor(req$params, req, function(allowed) {
+            resolve(
+              if (!allowed) doorbell::response("Not allowed", status = 403L)
+            )
+          })
+        })
+      })
     ) |>
     doorbell::route_websocket("/socket", function(ws, req) {
       accept_socket(ws, req, getOption("chime.origins", character()))
@@ -346,6 +307,21 @@ add_dependency <- function(page, dependency) {
   if (page$started) {
     push_op(page, list("d", html))
   }
+  if (dependency$name == "htmlwidgets") {
+    add_dependency(page, script_part("widgets"))
+  }
+}
+
+# A script that only some pages need, so that chime.js stays small.
+script_part <- function(name) {
+  htmltools::htmlDependency(
+    paste0("chime-", name),
+    as.character(utils::packageVersion("chime")),
+    src = "www",
+    script = paste0(name, ".js"),
+    package = "chime",
+    all_files = FALSE
+  )
 }
 
 serve_library <- function(library, file) {

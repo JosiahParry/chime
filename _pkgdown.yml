@@ -5,7 +5,7 @@ template:
   light-switch: true
 
 home:
-  title: "chime: reactive web pages from R"
+  title: Reactive web pages from R
   description: >
     Build web pages from signals, memos, effects, and resources. Components
     return views, and chime sends the browser only what changed.
@@ -16,7 +16,6 @@ articles:
     contents:
       - articles/state
       - articles/slow-code
-      - articles/shiny
 
 reference:
   - title: Reactive values
@@ -53,7 +52,6 @@ reference:
   - title: Serving
     desc: Pages from doorbell routes.
     contents:
-      - run_app
       - reload_pages
   - title: Package
     contents:

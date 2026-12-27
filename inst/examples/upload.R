@@ -94,4 +94,4 @@ app <- router() |>
   route_get("/", home) |>
   route_post("/upload/{key}", receive_file)
 
-serve(app, port = 8080)
+serve(app, port = 8080, block = TRUE)

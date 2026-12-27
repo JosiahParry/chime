@@ -101,4 +101,4 @@ app <- router() |>
   route_post("/sign-out", sign_out) |>
   route_get("/", board, layers = list(members_only))
 
-serve(app, port = 8080)
+serve(app, port = 8080, block = TRUE)

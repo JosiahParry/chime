@@ -1,5 +1,6 @@
 ---
 title: Keep the page working during slow code
+description: Use promises and other processes so that one visitor never holds up the rest.
 ---
 
 One R process serves every visitor.
@@ -12,6 +13,7 @@ Return a promise from `resource()`, and R answers other visitors while it waits.
 
 ```r
 library(chime)
+library(doorbell)
 library(htmltools)
 
 read_page <- function(url) {
@@ -20,7 +22,7 @@ read_page <- function(url) {
     promises::then(httr2::resp_body_string)
 }
 
-app <- function() {
+home <- function() {
   url <- signal("https://www.r-project.org")
   page <- resource(\() read_page(url()))
 
@@ -36,7 +38,9 @@ app <- function() {
   )
 }
 
-run_app(app)
+router() |>
+  route_get("/", home) |>
+  serve()
 ```
 
 `suspense()` returns to its fallback for every request.
@@ -49,6 +53,7 @@ Send the code to another process with `mirai::mirai()`, which chime accepts as a
 
 ```r
 library(chime)
+library(doorbell)
 library(htmltools)
 
 mirai::daemons(2)
@@ -63,7 +68,7 @@ fit_model <- function(formula) {
   )
 }
 
-app <- function() {
+home <- function() {
   fit <- action(\() fit_model(mpg ~ hp + wt))
 
   tags$main(
@@ -76,7 +81,9 @@ app <- function() {
   )
 }
 
-run_app(app)
+router() |>
+  route_get("/", home) |>
+  serve()
 ```
 
 Use `resource()` for data that the page needs, and `action()` for work that starts with a click.
