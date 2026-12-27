@@ -314,3 +314,23 @@ test_that("a slot sends an input again after the user or R changed it", {
   run_handler(t$page, reset, list(type = "click"))
   expect_identical(vapply(t$patches(), `[[`, "", 1), "h")
 })
+
+test_that("work that ends after its page closed stays quiet", {
+  log <- local_log()
+  work <- new_deferred()
+  open <- function(after) {
+    t <- new_test_page(\() {
+      count <- signal(0)
+      tags$button(on_click = \() {
+        promises::then(work$promise, \(x) after(count))
+      })
+    })
+    t$act("1")
+    close_page(t$page)
+  }
+  open(\(count) set(count, 1))
+  open(\(count) stop("The disk is full"))
+  work$resolve(1)
+  settle_promises()
+  expect_identical(log$text, "The disk is full")
+})
