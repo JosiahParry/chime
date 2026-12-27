@@ -157,9 +157,15 @@ test_that("the socket rejects other origins, bad ids and bad messages", {
   same$socket$send("{not json")
   expect_true(run_until(\() same$closed))
 
-  expect_null(read_message(FALSE, strrep("a", max_message() + 1)))
-  expect_null(read_message(TRUE, raw(3)))
-  expect_null(read_message(FALSE, "{\"type\":\"hello\"}"))
+  withr::local_options(chime.max_message_bytes = 2000)
+  long <- sprintf('{"type":"ping","seq":0,"x":"%s"}', strrep("a", 2000))
+  for (message in list(long, as.raw(1:3), '{"type":"ping"}')) {
+    client <- open_client(url, token)
+    expect_true(run_until(\() !is.null(the$pages[[token]]$socket)))
+    client$socket$send(message)
+    expect_true(run_until(\() client$closed))
+    expect_true(run_until(\() is.null(the$pages[[token]]$socket)))
+  }
 })
 
 test_that("an app receives path parameters and works below another router", {
@@ -202,8 +208,9 @@ test_that("chime serves HTML dependencies and nothing beside them", {
   expect_match(fetch(paste0(url, "/_chime/lib/demo-1.0/a.css"))$text, "body")
   bad <- fetch(paste0(url, "/_chime/lib/demo-1.0/%2e%2e%2fsecret.txt"))
   expect_no_match(bad$text, "secret")
-  expect_identical(serve_library("demo-1.0", "../secret.txt")$status, 404L)
-  expect_identical(serve_library("other", "a.css")$status, 404L)
+  expect_identical(bad$status_code, 404L)
+  other <- fetch(paste0(url, "/_chime/lib/other/a.css"))
+  expect_identical(other$status_code, 404L)
 })
 
 test_that("a new dependency loads in an open page", {
@@ -294,18 +301,24 @@ test_that("a resource read in the component body gives a 500", {
 })
 
 test_that("deep JSON never reaches the parser", {
-  deep <- paste0(strrep("[", 4e5), strrep("]", 4e5))
-  expect_null(read_message(FALSE, deep))
-  wrapped <- "{\"type\":\"ping\",\"seq\":0,\"x\":%s}"
-  expect_null(read_message(FALSE, sprintf(wrapped, deep)))
+  skip_if_no_client()
+  url <- local_server(doorbell::route_get(doorbell::router(), "/", counter))
+  client <- open_client(url, page_token(fetch(url)$text))
+  ping <- "{\"type\":\"ping\",\"seq\":0,\"x\":%s}"
   # Brackets in a string are text.
   text <- paste0("\"\\\"", strrep("[", 1000), "\"")
-  expect_type(read_message(FALSE, sprintf(wrapped, text)), "list")
+  client$socket$send(sprintf(ping, text))
+  expect_true(client$wait(1))
+  expect_identical(client$messages[[1]], "{\"pong\":true}")
+
+  deep <- paste0(strrep("[", 4e5), strrep("]", 4e5))
+  client$socket$send(sprintf(ping, deep))
+  expect_true(run_until(\() client$closed))
 })
 
 test_that("a socket must say hello first, and soon", {
   skip_if_no_client()
-  local_mocked_bindings(hello_seconds = \() 0.3)
+  local_mocked_bindings(hello_seconds = 0.3)
   url <- local_server(doorbell::route_get(doorbell::router(), "/", counter))
   token <- page_token(fetch(url)$text)
 
@@ -333,11 +346,13 @@ test_that("a new visitor replaces the oldest page without a browser", {
   first <- new_test_page(\() "a")$page
   second <- new_test_page(\() "b")$page
   first$connected <- TRUE
-  expect_true(make_room())
-  expect_null(the$pages[[second$id]])
   third <- new_test_page(\() "c")$page
   third$connected <- TRUE
-  expect_false(make_room())
+  expect_null(the$pages[[second$id]])
+  expect_length(the$pages, 2)
+  # Every page has a browser now.
+  refused <- finish_visit(view("d"), NULL, NULL, NULL)
+  expect_identical(refused$status, 503L)
   expect_length(the$pages, 2)
 })
 
@@ -856,3 +871,4 @@ test_that("only a page with an on_upload loads upload.js", {
   ops <- test$patches()
   expect_true(any(vapply(ops, \(op) grepl("upload.js", op[[2]]), NA)))
 })
+

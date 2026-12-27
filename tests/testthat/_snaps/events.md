@@ -11,12 +11,12 @@
     Code
       render_html(tags$input(bind_value = function() 1))
     Condition
-      Error in `bind_input()`:
+      Error:
       ! `bind_value` must be a signal, not a function.
     Code
       render_html(tags$input(bind_text = signal(1)))
     Condition
-      Error in `bind_input()`:
+      Error:
       ! Use `bind_value` or `bind_checked`, not `bind_text`.
     Code
       render_html(tags$button(on_click = "alert(1)"))

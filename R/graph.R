@@ -23,14 +23,6 @@ raise <- function(x) {
   x
 }
 
-# A read that must wait. This is not an error, so `try()` lets it pass.
-stop_pending <- function(source) {
-  throw(structure(
-    class = c("chime_pending", "condition"),
-    list(message = "A resource is still loading.", call = NULL, source = source)
-  ))
-}
-
 # Where nothing can wait, a pending read becomes an error. R would exit
 # otherwise, because no `tryCatch(error = )` sees the condition.
 throw <- function(cnd) {
@@ -65,13 +57,6 @@ note_reads <- function(sources) {
   if (!is.null(the$reads)) {
     the$reads[names(sources)] <- sources
   }
-}
-
-# Run the waiting effects, then send each page its patches.
-settle <- function() {
-  on.exit(send_pages())
-  raise(flush_effects())
-  invisible()
 }
 
 # Run `fn` in a scope of its own. Whoever has the scope can end what `fn`

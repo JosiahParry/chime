@@ -49,25 +49,6 @@ struct EffectInner {
 struct EffectNode(Weak<EffectInner>);
 
 impl EffectInner {
-    fn new(callback: Callback, report_cycle: Callback) -> Arc<Self> {
-        let id = NEXT_ID.get();
-        NEXT_ID.set(id + 1);
-        Arc::new_cyclic(|this| Self {
-            id,
-            this: this.clone(),
-            owner: Owner::new(),
-            callback,
-            report_cycle,
-            state: Mutex::new(State {
-                node: ReactiveNodeState::Dirty,
-                sources: IndexSet::new(),
-                disposed: false,
-                flush: 0,
-                runs: 0,
-            }),
-        })
-    }
-
     /// Edit the state. No R code runs while the lock is held.
     fn with_state<T>(&self, edit: impl FnOnce(&mut State) -> T) -> T {
         edit(&mut self.state.lock().expect("effect state"))
@@ -83,27 +64,6 @@ impl EffectInner {
         }
     }
 
-    fn needs_run(&self) -> bool {
-        let (node, sources) = self.with_state(|state| {
-            let sources = match state.node {
-                ReactiveNodeState::Check => state.sources.clone(),
-                _ => IndexSet::new(),
-            };
-            (state.node, sources)
-        });
-        let changed = match node {
-            ReactiveNodeState::Clean => false,
-            ReactiveNodeState::Dirty => true,
-            ReactiveNodeState::Check => self
-                .to_any_subscriber()
-                .with_observer(|| sources.iter().any(|source| source.update_if_necessary())),
-        };
-        if !changed {
-            self.with_state(|state| state.node = ReactiveNodeState::Clean);
-        }
-        changed
-    }
-
     fn run(&self) -> Result<Robj> {
         let this = self.to_any_subscriber();
         let before = self.with_state(|state| state.sources.clone());
@@ -112,46 +72,17 @@ impl EffectInner {
         let value = self
             .owner
             .with_cleanup(|| this.with_observer(|| self.callback.call()));
-        if value.is_err() {
-            self.follow_again(before);
+        // An interrupt can stop a run before it reads its sources. Follow the
+        // old ones, so that the next change runs the effect again.
+        if value.is_err() && !self.with_state(|state| state.disposed) {
+            for source in before {
+                source.add_subscriber(self.to_any_subscriber());
+                self.add_source(source);
+            }
+            self.with_state(|state| state.node = ReactiveNodeState::Dirty);
         }
         value
     }
-
-    /// An interrupt can stop a run before it reads its sources. Follow the old
-    /// ones, so that the next change runs the effect again.
-    fn follow_again(&self, sources: IndexSet<AnySource>) {
-        if self.with_state(|state| state.disposed) {
-            return;
-        }
-        for source in sources {
-            source.add_subscriber(self.to_any_subscriber());
-            self.add_source(source);
-        }
-        self.with_state(|state| state.node = ReactiveNodeState::Dirty);
-    }
-
-    /// Skip a run that is one too many. R hears about it once per flush.
-    fn stop_cycle(&self, runs: u32) -> Result<Robj> {
-        self.with_state(|state| state.node = ReactiveNodeState::Clean);
-        if runs > MAX_RUNS + 1 {
-            return Ok(Robj::null());
-        }
-        self.owner.with(|| self.report_cycle.call())
-    }
-
-    /// Count the runs in the current flush, with this one.
-    fn count_run(&self) -> u32 {
-        self.with_state(|state| {
-            if state.flush != FLUSH.get() {
-                state.flush = FLUSH.get();
-                state.runs = 0;
-            }
-            state.runs += 1;
-            state.runs
-        })
-    }
-
     fn dispose(&self) {
         self.with_state(|state| state.disposed = true);
         self.clear_sources(&self.to_any_subscriber());
@@ -198,7 +129,22 @@ impl Subscriber for EffectInner {
 // would: `NULL`, or a failure.
 #[extendr]
 fn effect_create(run: Function, report_cycle: Function) -> ExternalPtr<EffectNode> {
-    let effect = EffectInner::new(Callback::new(run), Callback::new(report_cycle));
+    let id = NEXT_ID.get();
+    NEXT_ID.set(id + 1);
+    let effect = Arc::new_cyclic(|this| EffectInner {
+        id,
+        this: this.clone(),
+        owner: Owner::new(),
+        callback: Callback::new(run),
+        report_cycle: Callback::new(report_cycle),
+        state: Mutex::new(State {
+            node: ReactiveNodeState::Dirty,
+            sources: IndexSet::new(),
+            disposed: false,
+            flush: 0,
+            runs: 0,
+        }),
+    });
     let node = EffectNode(Arc::downgrade(&effect));
     on_cleanup(move || effect.dispose());
     ExternalPtr::new(node)
@@ -228,36 +174,8 @@ fn batch_run(run: Function) -> Result<Robj> {
     value
 }
 
-fn next_effect() -> Option<Arc<EffectInner>> {
-    while let Some((_, effect)) = QUEUE.with_borrow_mut(BTreeMap::pop_first) {
-        if let Some(effect) = effect.upgrade() {
-            return Some(effect);
-        }
-    }
-    None
-}
-
-fn drain() -> Result<Robj> {
-    let mut failure = Robj::null();
-    while let Some(effect) = next_effect() {
-        if !effect.needs_run() {
-            continue;
-        }
-        let runs = effect.count_run();
-        let result = if runs > MAX_RUNS {
-            effect.stop_cycle(runs)?
-        } else {
-            effect.run()?
-        };
-        if failure.is_null() {
-            failure = result;
-        }
-    }
-    Ok(failure)
-}
-
-// Run every waiting effect, unless a batch or a flush is already open.
-// Returns the first failure.
+// Run every waiting effect in creation order, unless a batch or a flush is
+// already open. Returns the first failure.
 #[extendr]
 fn flush_effects() -> Result<Robj> {
     if BATCHES.get() > 0 || FLUSHING.get() {
@@ -265,11 +183,60 @@ fn flush_effects() -> Result<Robj> {
     }
     FLUSHING.set(true);
     FLUSH.set(FLUSH.get() + 1);
-    let failure = drain();
+    let mut failure = Ok(Robj::null());
+    while let Some((_, effect)) = QUEUE.with_borrow_mut(BTreeMap::pop_first) {
+        let Some(effect) = effect.upgrade() else {
+            continue;
+        };
+        let (node, sources) = effect.with_state(|state| {
+            let sources = match state.node {
+                ReactiveNodeState::Check => state.sources.clone(),
+                _ => IndexSet::new(),
+            };
+            (state.node, sources)
+        });
+        let changed = match node {
+            ReactiveNodeState::Clean => false,
+            ReactiveNodeState::Dirty => true,
+            ReactiveNodeState::Check => effect
+                .to_any_subscriber()
+                .with_observer(|| sources.iter().any(|source| source.update_if_necessary())),
+        };
+        if !changed {
+            effect.with_state(|state| state.node = ReactiveNodeState::Clean);
+            continue;
+        }
+        let runs = effect.with_state(|state| {
+            if state.flush != FLUSH.get() {
+                state.flush = FLUSH.get();
+                state.runs = 0;
+            }
+            state.runs += 1;
+            state.runs
+        });
+        let result = if runs <= MAX_RUNS {
+            effect.run()
+        } else {
+            // Skip a run that is one too many. R hears about it once per flush.
+            effect.with_state(|state| state.node = ReactiveNodeState::Clean);
+            if runs > MAX_RUNS + 1 {
+                continue;
+            }
+            effect.owner.with(|| effect.report_cycle.call())
+        };
+        match result {
+            Ok(value) if failure.as_ref().is_ok_and(Robj::is_null) => failure = Ok(value),
+            Ok(_) => {}
+            // An interrupt stops the flush.
+            Err(error) => {
+                failure = Err(error);
+                break;
+            }
+        }
+    }
     FLUSHING.set(false);
     failure
 }
-
 #[extendr]
 fn is_settled() -> bool {
     BATCHES.get() == 0 && !FLUSHING.get()

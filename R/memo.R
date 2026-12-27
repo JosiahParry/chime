@@ -37,9 +37,16 @@ memo <- function(fn, equal = NULL) {
       reads <<- out$reads
       out$value
     },
-    equal_values(equal)
+    if (!is.null(equal)) {
+      function(old, new) {
+        # `equal` only sees values, never a stored failure.
+        if (is_failure(old) || is_failure(new)) {
+          return(identical(old, new))
+        }
+        tryCatch(isTRUE(equal(old, new)), error = function(cnd) FALSE)
+      }
+    }
   )
-
   x <- function() {
     value <- memo_read(new_node)
     if (length(reads)) {
@@ -51,17 +58,4 @@ memo <- function(fn, equal = NULL) {
   attrs$node <- new_node
   attributes(x) <- attrs
   x
-}
-
-# `equal` only sees values, never a stored failure.
-equal_values <- function(equal) {
-  if (is.null(equal)) {
-    return(NULL)
-  }
-  function(old, new) {
-    if (is_failure(old) || is_failure(new)) {
-      return(identical(old, new))
-    }
-    tryCatch(isTRUE(equal(old, new)), error = function(cnd) FALSE)
-  }
 }

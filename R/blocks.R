@@ -117,32 +117,6 @@ check_signal <- function(
   )
 }
 
-# Counts the slots that read each resource.
-new_boundary <- function() {
-  sources <- list()
-  counts <- integer()
-  version <- signal(0L)
-
-  change <- function(add, remove) {
-    keys <- union(names(sources), names(add))
-    counts <<- tally(counts, names(add), 1L)
-    counts <<- tally(counts, names(remove), -1L)
-    known <- c(sources, add[setdiff(names(add), names(sources))])
-    counts <<- counts[counts > 0L]
-    if (!setequal(names(counts), names(sources))) {
-      sources <<- known[names(counts)]
-      set(version, peek(version) + 1L)
-    }
-  }
-
-  is_loading <- function() {
-    version()
-    any(vapply(sources, function(source) source$loading(), NA))
-  }
-
-  list(change = change, is_loading = is_loading)
-}
-
 tally <- function(counts, keys, by) {
   new <- setdiff(keys, names(counts))
   counts[new] <- 0L
@@ -161,10 +135,24 @@ render_boundary <- function(
 ) {
   id <- next_id(ctx)
   page <- ctx$page
-  boundary <- new_boundary()
+
+  # The resources that the content reads, and how many slots read each one.
+  sources <- list()
+  counts <- integer()
+  version <- signal(0L)
+  change_reads <- function(add, remove) {
+    counts <<- tally(counts, names(add), 1L)
+    counts <<- tally(counts, names(remove), -1L)
+    known <- c(sources, add[setdiff(names(add), names(sources))])
+    counts <<- counts[counts > 0L]
+    if (!setequal(names(counts), names(sources))) {
+      sources <<- known[names(counts)]
+      set(version, peek(version) + 1L)
+    }
+  }
 
   content <- run_in(scope_create(), function() {
-    provide_context("chime_boundary", boundary)
+    provide_context("chime_boundary", change_reads)
     render(children, new_context(page, paste0(id, ".c"), ctx))
   })
   waiting <- render(fallback, new_context(page, paste0(id, ".f"), ctx))
@@ -172,13 +160,20 @@ render_boundary <- function(
   settled <- FALSE
   visible <- NULL
   start_effect(function() {
-    loading <- boundary$is_loading()
+    version()
+    loading <- any(vapply(sources, function(source) source$loading(), NA))
     now <- if (loading && !(keep && settled)) "fallback" else "content"
     if (!loading) {
       settled <<- TRUE
     }
     if (!is.null(visible) && now != visible) {
-      swap_boundary(ctx, id, now)
+      forget_html(ctx)
+      if (page$live) {
+        # A boundary can change more than once in a flush. Only the last state
+        # counts.
+        page$swaps[[id]] <- now
+        the$outgoing[[page$id]] <- page
+      }
     }
     visible <<- now
     if (!is.null(pending)) {
@@ -253,46 +248,43 @@ error_boundary <- function(children, fallback = NULL) {
       function() {
         attempt()
         caught <- error()
-        new_block(function(inner) {
-          render_attempt(inner, children, fallback, caught, error, retry)
+        new_block(function(ctx) {
+          if (is.null(caught)) {
+            rendering <- TRUE
+            scope <- scope_create()
+            handler <- function(cnd) {
+              if (rendering) {
+                caught <<- caught %||% cnd
+              } else {
+                set(error, cnd)
+              }
+              NULL
+            }
+            content <- new_context(ctx$page, paste0(ctx$prefix, "c"), ctx)
+            html <- tryCatch(
+              run_in(scope, function() {
+                provide_context("chime_error", handler)
+                render(children, content)
+              }),
+              error = handler
+            )
+            rendering <- FALSE
+            if (is.null(caught)) {
+              return(html)
+            }
+            scope_dispose(scope)
+          }
+          shown <- if (is.function(fallback) && !is_reactive(fallback)) {
+            args <- list(caught, retry)
+            wanted <- min(2L, length(formals(fallback)))
+            inject(fallback(!!!args[seq_len(wanted)]))
+          } else {
+            fallback
+          }
+          render(shown, new_context(ctx$page, paste0(ctx$prefix, "f"), ctx))
         })
       },
       ctx
     )
   })
-}
-
-render_attempt <- function(ctx, children, fallback, caught, error, retry) {
-  if (is.null(caught)) {
-    rendering <- TRUE
-    scope <- scope_create()
-    handler <- function(cnd) {
-      if (rendering) {
-        caught <<- caught %||% cnd
-      } else {
-        set(error, cnd)
-      }
-      NULL
-    }
-    content <- new_context(ctx$page, paste0(ctx$prefix, "c"), ctx)
-    html <- tryCatch(
-      run_in(scope, function() {
-        provide_context("chime_error", handler)
-        render(children, content)
-      }),
-      error = handler
-    )
-    rendering <- FALSE
-    if (is.null(caught)) {
-      return(html)
-    }
-    scope_dispose(scope)
-  }
-  shown <- if (is.function(fallback) && !is_reactive(fallback)) {
-    args <- list(caught, retry)
-    inject(fallback(!!!args[seq_len(min(2L, length(formals(fallback))))]))
-  } else {
-    fallback
-  }
-  render(shown, new_context(ctx$page, paste0(ctx$prefix, "f"), ctx))
 }

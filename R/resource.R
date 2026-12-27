@@ -87,7 +87,15 @@ resource <- function(fetch) {
     note_reads(this$self)
     result <- this$result()
     if (is.null(result)) {
-      stop_pending(this)
+      # This is not an error, so `try()` lets it pass.
+      throw(structure(
+        class = c("chime_pending", "condition"),
+        list(
+          message = "A resource is still loading.",
+          call = NULL,
+          source = this
+        )
+      ))
     }
     open_result(result)
   }

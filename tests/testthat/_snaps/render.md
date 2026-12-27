@@ -32,7 +32,7 @@
     Code
       render_html(tags$script(function() "x"))
     Condition
-      Error in `render_raw()`:
+      Error:
       ! A `<script>` element cannot contain a slot.
 
 # without a boundary the browser does not see the message

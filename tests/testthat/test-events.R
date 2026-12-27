@@ -63,7 +63,8 @@ test_that("an event runs the handler the user saw", {
   t$act("1.1", seq = 1)
   expect_identical(log, c("one", "two"))
   # The browser confirmed the second version, so the first is gone.
-  send_page(t$page)
+  the$outgoing <- list(t$page)
+  settle()
   expect_length(t$page$handlers[["1.1:click"]], 1)
 })
 
@@ -281,6 +282,10 @@ test_that("a patch names the last edit that R received", {
 })
 
 test_that("a whole number too large for an integer stays a number", {
-  expect_identical(convert_input("3000000000", 1L), 3e9)
-  expect_identical(convert_input("3", 1L), 3L)
+  n <- signal(1L)
+  t <- new_test_page(\() tags$input(type = "number", bind_value = n))
+  t$act("1", type = "input", value = "3")
+  expect_identical(n(), 3L)
+  t$act("1", type = "input", value = "3000000000")
+  expect_identical(n(), 3e9)
 })

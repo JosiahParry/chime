@@ -1,11 +1,38 @@
-# What every doorbell server answers for chime. See doorbell::register_pages().
-page_routes <- function() {
-  doorbell::router() |>
-    doorbell::route_get("/chime.js", client_script()) |>
-    doorbell::route_get(
-      "/lib/{library}/{*file}",
-      function(req) serve_library(req$params$library, req$params$file)
-    ) |>
+.onLoad <- function(libname, pkgname) {
+  S7::methods_register()
+  root_enter()
+
+  # What every doorbell server answers for chime. See doorbell::register_pages().
+  routes <- doorbell::router() |>
+    doorbell::route_get("/chime.js", function() {
+      doorbell::response(
+        paste(readLines(client_path(), encoding = "UTF-8"), collapse = "\n"),
+        headers = list("Cache-Control" = "public, max-age=31536000, immutable"),
+        content_type = "text/javascript; charset=utf-8"
+      )
+    }) |>
+    doorbell::route_get("/lib/{library}/{*file}", function(req) {
+      folder <- the$libraries[[req$params$library]]
+      path <- if (!is.null(folder)) {
+        suppressWarnings(normalizePath(
+          file.path(folder, req$params$file),
+          "/",
+          mustWork = FALSE
+        ))
+      }
+      # normalizePath() resolves `..` and links, so compare what is left.
+      inside <- !is.null(path) &&
+        startsWith(path, paste0(folder, "/")) &&
+        file.exists(path) &&
+        !dir.exists(path)
+      if (!inside) {
+        return(doorbell::response("Not found", status = 404L))
+      }
+      doorbell::response_file(
+        path,
+        headers = list("Cache-Control" = "public, max-age=3600")
+      )
+    }) |>
     # inst/www/upload.js posts each file for an `on_upload` handler here. The
     # handlers change the page through the socket, like any other handler.
     doorbell::route_post(
@@ -85,29 +112,118 @@ page_routes <- function() {
       })
     ) |>
     doorbell::route_websocket("/socket", function(ws, req) {
-      accept_socket(ws, req, getOption("chime.origins", character()))
-    })
-}
+      origins <- getOption("chime.origins", character())
+      origin <- req$header("origin")
+      if (!is_allowed_origin(origin, req$header("host"), origins)) {
+        ws$close(1008L, "Origin not allowed")
+        return(invisible())
+      }
+      page <- NULL
+      early <- list()
+      checking <- FALSE
+      stop_waiting <- later::later(
+        function() ws$close(1008L, "No hello"),
+        hello_seconds
+      )
 
-# Wraps the handler of a `GET` route. It runs on every request, and most handlers
-# never use chime, so the wrapper does nothing itself. open_visit() finds its
-# frame when a handler creates a value.
-wrap_handler <- function(handler, route) {
-  force(handler)
-  force(route)
-  function(req) {
-    chime_scope <- NULL
-    value <- handler(req)
-    if (is.null(chime_scope) && !is.object(value)) {
-      return(value)
-    }
-    scope <- chime_scope
-    if (!is.null(scope)) {
+      ws$onMessage(function(binary, text) {
+        message <- NULL
+        limit <- if (is.null(page)) {
+          1000
+        } else {
+          getOption("chime.max_message_bytes", 1e6)
+        }
+        if (!binary && nchar(text, "bytes") <= limit) {
+          # yyjsonr recurses once per level, and deep JSON exhausts the C stack.
+          # No error handler can catch that, so count the brackets outside
+          # strings first.
+          brackets <- charToRaw(gsub(
+            "\"(?:[^\"\\\\]++|\\\\.)*+\"|[^][{}\"]++",
+            "",
+            text,
+            perl = TRUE,
+            useBytes = TRUE
+          ))
+          opened <- brackets %in% charToRaw("[{")
+          closed <- brackets %in% charToRaw("]}")
+          if (all(cumsum(opened - closed) <= 32)) {
+            message <- tryCatch(
+              yyjsonr::read_json_str(text),
+              error = function(cnd) NULL
+            )
+          }
+        }
+        valid <- is.list(message) &&
+          is_string(message$type) &&
+          is_scalar_number(message$seq)
+        if (!valid) {
+          return(ws$close(1008L, "Invalid message"))
+        }
+        if (checking) {
+          # The browser sends what it stored right after its hello.
+          early[[length(early) + 1L]] <<- message
+        } else if (message$type == "hello" && is.null(page)) {
+          stop_waiting()
+          checking <<- TRUE
+          check_visitor(message, req, function(allowed) {
+            checking <<- FALSE
+            page <<- if (allowed) find_page(message)
+            if (is.null(page)) {
+              ws$send("{\"gone\":true}")
+              return(ws$close(1000L, "Page closed"))
+            }
+            old <- page$socket
+            page$socket <- ws
+            page$connected <- TRUE
+            page$heard <- now()
+            watch_page(page)
+            if (!is.null(old)) {
+              old$close(1000L, "Replaced")
+            }
+            confirm_messages(page, message$seq)
+            for (text in page$sent) {
+              ws$send(text)
+            }
+            for (message in early) {
+              if (identical(page$socket, ws)) receive_message(page, message)
+            }
+            early <<- list()
+          })
+        } else if (!is.null(page) && identical(page$socket, ws)) {
+          receive_message(page, message)
+        }
+      })
+
+      ws$onClose(function() {
+        stop_waiting()
+        # A newer socket may have replaced this one.
+        if (!is.null(page) && identical(page$socket, ws)) {
+          page$socket <- NULL
+          expire_page(page)
+        }
+      })
+    })
+
+  # Wraps the handler of a `GET` route. It runs on every request, and most
+  # handlers never use chime, so the wrapper does nothing itself. open_visit()
+  # finds its frame when a handler creates a value.
+  doorbell::register_pages("/_chime", routes, function(handler, route) {
+    force(handler)
+    force(route)
+    function(req) {
       chime_scope <- NULL
-      root_enter()
+      value <- handler(req)
+      if (is.null(chime_scope) && !is.object(value)) {
+        return(value)
+      }
+      scope <- chime_scope
+      if (!is.null(scope)) {
+        chime_scope <- NULL
+        root_enter()
+      }
+      finish_visit(value, scope, req, route)
     }
-    finish_visit(value, scope, req, route)
-  }
+  })
 }
 
 # Gives a handler its own scope, just before it creates its first value.
@@ -115,14 +231,26 @@ open_visit <- function() {
   if (!is_at_root()) {
     return(invisible())
   }
-  frame <- find_visit()
-  if (is.null(frame)) {
+  frame <- NULL
+  for (candidate in rev(sys.frames())) {
+    if (exists("chime_scope", envir = candidate, inherits = FALSE)) {
+      frame <- candidate
+      break
+    }
+  }
+  if (is.null(frame) || !is.null(frame$chime_scope)) {
     return(invisible())
   }
   scope <- scope_create_top()
   frame$chime_scope <- scope
   # Runs when the wrapper ends. It has work to do only if the handler failed.
-  do.call(on.exit, list(call2(end_visit, frame), add = TRUE), envir = frame)
+  end <- call2(function() {
+    if (!is.null(frame$chime_scope)) {
+      root_enter()
+      scope_dispose(frame$chime_scope)
+    }
+  })
+  do.call(on.exit, list(end, add = TRUE), envir = frame)
   scope_enter(scope)
   # `route` is in the environment of the wrapper.
   route <- get("route", envir = frame)
@@ -130,21 +258,8 @@ open_visit <- function() {
   context_provide("chime_error", list(log_view_error))
 }
 
-find_visit <- function() {
-  for (frame in rev(sys.frames())) {
-    if (exists("chime_scope", envir = frame, inherits = FALSE)) {
-      return(if (is.null(frame$chime_scope)) frame)
-    }
-  }
-}
-
-end_visit <- function(frame) {
-  if (!is.null(frame$chime_scope)) {
-    root_enter()
-    scope_dispose(frame$chime_scope)
-  }
-}
-
+# Answers a request with what its handler returned. Content with something live
+# opens a page.
 finish_visit <- function(value, scope, req, route) {
   end <- function() {
     if (!is.null(scope)) scope_dispose(scope)
@@ -159,43 +274,86 @@ finish_visit <- function(value, scope, req, route) {
       }
     ))
   }
-  if (!is_live(value)) {
+  is_live <- inherits(value, c("chime::View", "chime::Reactive")) ||
+    (inherits(value, c("shiny.tag", "shiny.tag.list")) && has_live_part(value))
+  if (!is_live) {
     end()
     return(value)
   }
-  serve_page(value, scope %||% scope_create_top(), req, route)
-}
 
-serve_page <- function(content, scope, req, route) {
-  if (!make_room()) {
-    scope_dispose(scope)
+  # The oldest page whose browser never connected makes room for this one.
+  max_pages <- getOption("chime.max_pages", 1000)
+  if (length(the$pages) >= max_pages) {
+    waiting <- Filter(function(page) !page$connected, list_pages())
+    if (length(waiting)) {
+      opened <- vapply(waiting, function(page) page$opened, 0)
+      close_page(waiting[[which.min(opened)]])
+    }
+  }
+  if (length(the$pages) >= max_pages) {
+    end()
     return(doorbell::response(
       "Too many open pages. Try again later.",
       status = 503L,
       headers = list("Retry-After" = "30")
     ))
   }
-  page <- new_page(base = relative_base(req$path()))
-  page$scope <- scope
-  page$state <- route$state
-  page$check <- function(later) route$check(later, req)
+
+  # The way from the page to `/_chime`, which also works behind a proxy that
+  # adds a prefix.
+  slashes <- nchar(gsub("[^/]", "", req$path()))
+  base <- paste0(strrep("../", max(slashes - 1, 0)), "_chime/")
+  page <- new_page(base = base)
+  page$scope <- scope %||% scope_create_top()
+  page$check <- route$check
+  page$request <- req
   lang <- "en"
-  if (inherits(content, "shiny.tag") && content$name == "html") {
-    lang <- content$attribs$lang %||% lang
-    content <- content$children
+  if (inherits(value, "shiny.tag") && value$name == "html") {
+    lang <- value$attribs$lang %||% lang
+    value <- value$children
   }
-  body <- open_page(page, function() content)
+
+  the$pages[[page$id]] <- page
+  on.exit(if (!page$started) close_page(page))
+  body <- batch(run_in(page$scope, function() {
+    provide_context("chime_error", log_view_error)
+    provide_context("chime_router_state", route$state)
+    page$rendering <- TRUE
+    html <- untrack(render(value, new_context(page)))
+    page$rendering <- FALSE
+    page$fresh <- list()
+    html
+  }))
+  page$started <- TRUE
+  the$opened <- (the$opened %||% 0) + 1
+  page$opened <- the$opened
+  expire_page(page)
+
+  the$client_version <- the$client_version %||% hash_file(client_path())
+  html <- paste0(
+    "<!doctype html>\n<html lang=\"",
+    escape(lang),
+    "\">\n<head>\n",
+    "<meta charset=\"utf-8\">\n",
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n",
+    paste(vapply(page$dependencies, `[[`, "", "html"), collapse = ""),
+    paste(page$head, collapse = "\n"),
+    "\n<script defer src=\"",
+    page$base,
+    "chime.js?v=",
+    the$client_version,
+    "\" data-chime-page=\"",
+    page$id,
+    "\"></script>\n",
+    "</head>\n<body>",
+    body,
+    "</body>\n</html>\n"
+  )
   doorbell::response(
-    page_document(page, body, lang),
+    html,
     headers = list("Cache-Control" = "no-store"),
     content_type = "text/html"
   )
-}
-
-# Tags are live when they contain something only chime can write.
-is_live <- function(x) {
-  inherits(x, c("chime::View", "chime::Reactive")) ||
-    (inherits(x, c("shiny.tag", "shiny.tag.list")) && has_live_part(x))
 }
 
 has_live_part <- function(x) {
@@ -216,49 +374,7 @@ has_live_part <- function(x) {
   FALSE
 }
 
-# The way from a page to `/_chime`, which also works behind a proxy that adds a
-# prefix.
-relative_base <- function(path) {
-  slashes <- lengths(regmatches(path, gregexpr("/", path)))
-  paste0(strrep("../", max(slashes - 1, 0)), "_chime/")
-}
-page_document <- function(page, body, lang) {
-  head <- paste(page$head, collapse = "\n")
-  paste0(
-    "<!doctype html>\n<html lang=\"",
-    escape(lang),
-    "\">\n<head>\n",
-    "<meta charset=\"utf-8\">\n",
-    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n",
-    paste(vapply(page$dependencies, `[[`, "", "html"), collapse = ""),
-    head,
-    "\n<script defer src=\"",
-    page$base,
-    "chime.js?v=",
-    client_version(),
-    "\" data-chime-page=\"",
-    page$id,
-    "\"></script>\n",
-    "</head>\n<body>",
-    body,
-    "</body>\n</html>\n"
-  )
-}
-
 client_path <- function() system.file("www", "chime.js", package = "chime")
-
-client_version <- function() {
-  the$client_version <- the$client_version %||% hash_file(client_path())
-  the$client_version
-}
-
-client_script <- function() {
-  doorbell::response(
-    paste(readLines(client_path(), encoding = "UTF-8"), collapse = "\n"),
-    headers = list("Cache-Control" = "public, max-age=31536000, immutable"),
-    content_type = "text/javascript; charset=utf-8"
-  )
-}
 
 # HTML dependencies -----------------------------------------------------------
 
@@ -321,28 +437,5 @@ script_part <- function(name) {
     script = paste0(name, ".js"),
     package = "chime",
     all_files = FALSE
-  )
-}
-
-serve_library <- function(library, file) {
-  folder <- the$libraries[[library]]
-  path <- if (!is.null(folder)) {
-    suppressWarnings(normalizePath(
-      file.path(folder, file),
-      "/",
-      mustWork = FALSE
-    ))
-  }
-  # normalizePath() resolves `..` and links, so compare what is left.
-  inside <- !is.null(path) &&
-    startsWith(path, paste0(folder, "/")) &&
-    file.exists(path) &&
-    !dir.exists(path)
-  if (!inside) {
-    return(doorbell::response("Not found", status = 404L))
-  }
-  doorbell::response_file(
-    path,
-    headers = list("Cache-Control" = "public, max-age=3600")
   )
 }

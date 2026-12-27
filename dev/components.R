@@ -79,30 +79,10 @@ for (name in c("effect_run", "memo_peek", "untrack_run")) {
 replace_function("flush_effects", \(original) {
   \() mark_body(FALSE, original)
 })
-replace_function("open_page", \(original) {
-  \(page, content) original(page, \() mark_body(TRUE, content))
-})
 render_html <- function(x) {
   format(view(
     if (is.function(x) && !ns$is_reactive(x)) mark_body(TRUE, x) else x
   ))
-}
-
-# Two handlers of one event both receive it, and two styles stay valid CSS.
-replace_function("combine_attributes", \(original) {
-  \(attribs) {
-    apart <- grepl("^(on|bind)_", names(attribs))
-    styled <- names(attribs) == "style"
-    attribs[styled] <- lapply(attribs[styled], end_style)
-    c(original(attribs[!apart]), attribs[apart])
-  }
-})
-
-end_style <- function(x) {
-  if (is.function(x)) {
-    return(\() end_style(x()))
-  }
-  if (length(x)) paste0(x, ";")
 }
 
 replace_function("log_error", \(original) {
@@ -596,9 +576,7 @@ plain_badge <- function(label, tone = "neutral") {
   tags$span(class = paste0("badge badge-", tone), label)
 }
 show_rows <- function(row) {
-  page <- ns$new_page(base = "_chime/")
-  ns$open_page(page, \() tags$ul(\() lapply(1:1000, row)))
-  ns$close_page(page)
+  format(view(tags$ul(\() lapply(1:1000, row))))
 }
 unchecked <- median_ms(
   for (i in 1:1e4) {

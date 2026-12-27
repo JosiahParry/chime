@@ -19,9 +19,18 @@ run_in_scope <- function(fn) {
 # A page without a browser. `act()` sends an event, and `patches()` returns the
 # ops sent since the last call.
 new_test_page <- function(content, env = parent.frame()) {
-  page <- new_page(base = "_chime/")
+  scope <- scope_create_top()
+  value <- run_in(scope, \() untrack(content()))
+  response <- finish_visit(
+    view(value),
+    scope,
+    req = list(path = \() "/"),
+    route = list()
+  )
+  id <- sub("^.*data-chime-page=\"([0-9a-f]+)\".*$", "\\1", response$body)
+  page <- the$pages[[id]]
+  body <- sub("^.*</head>\n<body>(.*)</body>\n</html>\n$", "\\1", response$body)
   read <- 0
-  body <- open_page(page, content)
   withr::defer(close_page(page), envir = env)
   list(
     page = page,
