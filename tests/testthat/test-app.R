@@ -872,3 +872,30 @@ test_that("only a page with an on_upload loads upload.js", {
   expect_true(any(vapply(ops, \(op) grepl("upload.js", op[[2]]), NA)))
 })
 
+test_that("an open page keeps nothing of the content it rendered", {
+  skip_if_no_client()
+  kept <- NULL
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/", \(req) {
+        x <- signal("a")
+        content <- tags$p("Large")
+        marker <- new.env()
+        attr(content, "marker") <- marker
+        kept <<- rlang::new_weakref(marker)
+        rm(marker)
+        out <- view(tags$main(
+          class = \() x(),
+          content,
+          tags$button(on_click = \() x())
+        ))
+        rm(content)
+        on.exit(rm(out))
+        out
+      })
+  )
+  token <- page_token(fetch(url)$text)
+  expect_false(is.null(the$pages[[token]]))
+  gc()
+  expect_null(rlang::wref_key(kept))
+})

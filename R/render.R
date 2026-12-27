@@ -524,8 +524,10 @@ format_attribute <- function(name, value) {
 # current. Returns an environment with the `value` the browser shows, which
 # `write` turns into the one to send.
 #
-# The effect lives as long as the page.
+# The effect lives as long as the page. A promise that nothing forces would keep
+# the whole tag around the attribute that long.
 follow_value <- function(ctx, op, id, name, fn, write = identity) {
+  force(ctx)
   force(op)
   force(id)
   force(name)

@@ -216,6 +216,9 @@
       if (is.null(chime_scope) && !is.object(value)) {
         return(value)
       }
+      # A page keeps the frame of its handler. An argument that the handler never
+      # used keeps this frame too, and with it the content of the page.
+      on.exit(value <- NULL, add = TRUE)
       scope <- chime_scope
       if (!is.null(scope)) {
         chime_scope <- NULL
