@@ -85,7 +85,20 @@ settle <- function() {
 
     if (length(ops)) {
       page$seq <- page$seq + 1
-      text <- to_json(list(page$seq, ops, page$edit))
+      message <- list(page$seq, ops, page$edit)
+      text <- tryCatch(to_json(message), error = function(cnd) {
+        # Text that isn't UTF-8, such as from an old file. One page must not
+        # stop the patches of the others.
+        to_json(rapply(
+          message,
+          function(text) {
+            Encoding(text)[Encoding(text) == "bytes"] <- "unknown"
+            iconv(enc2utf8(text), "UTF-8", "UTF-8", sub = "\ufffd")
+          },
+          "character",
+          how = "replace"
+        ))
+      })
       page$sent[[as.character(page$seq)]] <- text
       # The largest message does not count, so one patch can have any size. chime
       # counts unconfirmed messages, not `ws$buffered()`, because it stores them

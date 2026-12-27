@@ -284,3 +284,13 @@ test_that("the title can return to an earlier one", {
   html <- function(name) list("d", sprintf("<title>%s</title>", name))
   expect_identical(t$patches(), list(html("B"), html("A")))
 })
+
+test_that("text that isn't UTF-8 stops no patch", {
+  name <- signal("tea")
+  a <- new_test_page(\() tags$p(name))
+  b <- new_test_page(\() tags$i(\() nchar(name(), "bytes")))
+  # Text from a file with another encoding.
+  suppressWarnings(set(name, "caf\xe9"))
+  expect_identical(a$patches(), list(list("h", "1", "caf\ufffd")))
+  expect_identical(b$patches(), list(list("h", "1", "4")))
+})
