@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event handlers | chime</title>
+<link rel="alternate" type="text/markdown" href="prevent_default.md">
+<link rel="stylesheet" href="../basecoat.css">
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="../site.css">
+<script src="../site.js" data-root="../"></script>
+<script src="../basecoat.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="site-container">
+    <a class="site-brand" href="../index.html">chime</a>
+    <span class="badge" data-variant="secondary">0.1.0</span>
+    <nav class="site-nav">
+      <a href="../articles/index.html" class="btn" data-variant="ghost" data-size="sm">Guides</a>
+      <a href="../reference/index.html" class="btn" data-variant="secondary" data-size="sm" aria-current="page">Reference</a>
+      <a href="../examples/index.html" class="btn" data-variant="ghost" data-size="sm">Examples</a>
+      <a href="../news.html" class="btn" data-variant="ghost" data-size="sm">News</a>
+    </nav>
+    <button type="button" id="search-button" class="btn action-button" data-variant="outline" data-size="sm">
+      Search
+      <kbd class="kbd">/</kbd>
+    </button>
+    <a href="https://github.com/JosiahParry/chime" class="btn" data-variant="ghost" data-size="sm">GitHub</a>
+    <button type="button" data-slot="theme-switcher" aria-label="Toggle dark mode" data-tooltip="Toggle dark mode" data-side="bottom" data-align="end" onclick="window.basecoat.theme.toggle()" class="btn size-8" data-variant="outline" data-size="icon">
+      <span class="hidden dark:block"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg></span>
+      <span class="block dark:hidden"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></svg></span>
+    </button>
+  </div>
+</header>
+<div class="site-container site-shell" data-sidebar>
+  <nav class="site-sidebar">
+    <p class="rail-title">Reactive values</p>
+    <ul>
+      <li>
+        <a href="signal.html">signal</a>
+      </li>
+      <li>
+        <a href="set.html">set</a>
+      </li>
+      <li>
+        <a href="memo.html">memo</a>
+      </li>
+      <li>
+        <a href="effect.html">effect</a>
+      </li>
+      <li>
+        <a href="batch.html">batch</a>
+      </li>
+      <li>
+        <a href="peek.html">peek</a>
+      </li>
+    </ul>
+    <p class="rail-title">Views</p>
+    <ul>
+      <li>
+        <a href="view.html">view</a>
+      </li>
+      <li>
+        <a href="show.html">show</a>
+      </li>
+      <li>
+        <a href="prevent_default.html" aria-current="page">prevent_default</a>
+      </li>
+      <li>
+        <a href="render_html.html">render_html</a>
+      </li>
+    </ul>
+    <p class="rail-title">Loading and errors</p>
+    <ul>
+      <li>
+        <a href="resource.html">resource</a>
+      </li>
+      <li>
+        <a href="suspense.html">suspense</a>
+      </li>
+      <li>
+        <a href="action.html">action</a>
+      </li>
+      <li>
+        <a href="is_pending.html">is_pending</a>
+      </li>
+      <li>
+        <a href="error_boundary.html">error_boundary</a>
+      </li>
+    </ul>
+    <p class="rail-title">Owners</p>
+    <ul>
+      <li>
+        <a href="create_root.html">create_root</a>
+      </li>
+      <li>
+        <a href="on_cleanup.html">on_cleanup</a>
+      </li>
+      <li>
+        <a href="dispose.html">dispose</a>
+      </li>
+      <li>
+        <a href="provide_context.html">provide_context</a>
+      </li>
+    </ul>
+    <p class="rail-title">Serving</p>
+    <ul>
+      <li>
+        <a href="reload_pages.html">reload_pages</a>
+      </li>
+    </ul>
+    <p class="rail-title">Package</p>
+    <ul>
+      <li>
+        <a href="chime-package.html">chime-package</a>
+      </li>
+    </ul>
+  </nav>
+  <main class="site-main"><h1>Event handlers</h1>
+  <p>Give a tag an attribute named <code>on_</code> and an event, such as <code>on_click</code>, with a
+function as its value. These functions change how the browser treats the
+event.
+</p>
+<h2 id="usage">Usage</h2>
+<pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/prevent_default.html">prevent_default</a></span><span class="op">(</span><span class="va">fn</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/prevent_default.html">stop_propagation</a></span><span class="op">(</span><span class="va">fn</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/prevent_default.html">debounce</a></span><span class="op">(</span><span class="va">fn</span>, ms <span class="op">=</span> <span class="fl">250</span><span class="op">)</span></span></code></pre>
+<h2 id="arguments">Arguments</h2>
+<div class="table-scroll"><table role="presentation" class="table">
+<tr>
+<td><code>fn</code></td>
+<td>
+<p>Function, or another of these handlers.</p>
+</td>
+</tr>
+<tr>
+<td><code>ms</code></td>
+<td>
+<p>Number. Milliseconds without a new event before chime sends the
+last one.</p>
+</td>
+</tr>
+</table></div>
+<h2 id="details">Details</h2>
+<ul>
+<li> <p><code><a href="../reference/prevent_default.html">prevent_default()</a></code> stops the browser's own reaction, such as following a
+link.
+</p>
+</li>
+<li> <p><code><a href="../reference/prevent_default.html">stop_propagation()</a></code> stops handlers on the elements around this one.
+</p>
+</li>
+<li> <p><code><a href="../reference/prevent_default.html">debounce()</a></code> waits until the user pauses. It accepts a signal too, for
+<code>bind_value</code>.
+</p>
+</li>
+</ul>
+<p>chime calls the function with a list that describes the event, or without
+arguments if it has none. The list has these elements:
+</p>
+<ul>
+<li> <p><code>type</code>: the event, such as <code>"click"</code>
+</p>
+</li>
+<li> <p><code>value</code> and <code>checked</code>: the state of the input
+</p>
+</li>
+<li> <p><code>key</code>: the key of a keyboard event, such as <code>"Enter"</code>
+</p>
+</li>
+<li> <p><code>alt</code>, <code>ctrl</code>, <code>meta</code>, and <code>shift</code>: whether the user held that key
+</p>
+</li>
+<li> <p><code>form</code>: for <code>on_submit</code>, a list with the value of each named field
+</p>
+</li>
+<li> <p><code>data</code>: the <code style="white-space: pre;">⁠data-⁠</code> attributes of the element
+</p>
+</li>
+</ul>
+<p>Browsers do not send every event to the elements around its target. For
+example, <code>on_focus</code> and <code>on_mouseenter</code> ignore the elements inside this one,
+and <code>on_focusin</code> and <code>on_mouseover</code> do not.
+</p>
+<p>A click, a change, a submit, a lost focus, or the Enter key sends other
+delayed events first, so its handler reads the current values.
+</p>
+<p>The browser sends all of these, so check them like any other request.
+</p>
+<p>A handler runs in a <code><a href="batch.html">batch()</a></code>. An error in it goes to the R console, and the
+page keeps working. <code>on_submit</code> always prevents the default, because the
+browser would leave the page.
+</p>
+<h2 id="value">Value</h2>
+<p>An event handler.
+</p>
+<h2 id="examples">Examples</h2>
+<pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/rstudio/htmltools">htmltools</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">query</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/signal.html">signal</a></span><span class="op">(</span><span class="st">""</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/view.html">view</a></span><span class="op">(</span></span>
+<span>  <span class="va">tags</span><span class="op">$</span><span class="fu">input</span><span class="op">(</span>type <span class="op">=</span> <span class="st">"search"</span>, bind_value <span class="op">=</span> <span class="fu"><a href="../reference/prevent_default.html">debounce</a></span><span class="op">(</span><span class="va">query</span>, <span class="fl">300</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  <span class="va">tags</span><span class="op">$</span><span class="fu">a</span><span class="op">(</span>href <span class="op">=</span> <span class="st">"/help"</span>, on_click <span class="op">=</span> <span class="fu"><a href="../reference/prevent_default.html">prevent_default</a></span><span class="op">(</span>\<span class="op">(</span><span class="op">)</span> <span class="fu"><a href="../reference/set.html">set</a></span><span class="op">(</span><span class="va">query</span>, <span class="st">"help"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  <span class="va">tags</span><span class="op">$</span><span class="fu">input</span><span class="op">(</span>on_keydown <span class="op">=</span> \<span class="op">(</span><span class="va">event</span><span class="op">)</span> <span class="kw">if</span> <span class="op">(</span><span class="va">event</span><span class="op">$</span><span class="va">key</span> <span class="op">==</span> <span class="st">"Enter"</span><span class="op">)</span> <span class="fu"><a href="../reference/set.html">set</a></span><span class="op">(</span><span class="va">query</span>, <span class="va">event</span><span class="op">$</span><span class="va">value</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre>
+</main>
+  <nav class="site-toc" aria-label="On this page">
+    <p class="rail-title">On this page</p>
+    <ul>
+      <li>
+        <a href="#usage">Usage</a>
+      </li>
+      <li>
+        <a href="#arguments">Arguments</a>
+      </li>
+      <li>
+        <a href="#details">Details</a>
+      </li>
+      <li>
+        <a href="#value">Value</a>
+      </li>
+      <li>
+        <a href="#examples">Examples</a>
+      </li>
+    </ul>
+  </nav>
+</div>
+<dialog id="search" aria-label="Search">
+  <input type="search" class="input" placeholder="Search the documentation" aria-label="Search the documentation"/>
+  <ul></ul>
+</dialog>
+</body>
+</html>

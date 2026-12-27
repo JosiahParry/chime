@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reload open pages | chime</title>
+<link rel="alternate" type="text/markdown" href="reload_pages.md">
+<link rel="stylesheet" href="../basecoat.css">
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="../site.css">
+<script src="../site.js" data-root="../"></script>
+<script src="../basecoat.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="site-container">
+    <a class="site-brand" href="../index.html">chime</a>
+    <span class="badge" data-variant="secondary">0.1.0</span>
+    <nav class="site-nav">
+      <a href="../articles/index.html" class="btn" data-variant="ghost" data-size="sm">Guides</a>
+      <a href="../reference/index.html" class="btn" data-variant="secondary" data-size="sm" aria-current="page">Reference</a>
+      <a href="../examples/index.html" class="btn" data-variant="ghost" data-size="sm">Examples</a>
+      <a href="../news.html" class="btn" data-variant="ghost" data-size="sm">News</a>
+    </nav>
+    <button type="button" id="search-button" class="btn action-button" data-variant="outline" data-size="sm">
+      Search
+      <kbd class="kbd">/</kbd>
+    </button>
+    <a href="https://github.com/JosiahParry/chime" class="btn" data-variant="ghost" data-size="sm">GitHub</a>
+    <button type="button" data-slot="theme-switcher" aria-label="Toggle dark mode" data-tooltip="Toggle dark mode" data-side="bottom" data-align="end" onclick="window.basecoat.theme.toggle()" class="btn size-8" data-variant="outline" data-size="icon">
+      <span class="hidden dark:block"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg></span>
+      <span class="block dark:hidden"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></svg></span>
+    </button>
+  </div>
+</header>
+<div class="site-container site-shell" data-sidebar>
+  <nav class="site-sidebar">
+    <p class="rail-title">Reactive values</p>
+    <ul>
+      <li>
+        <a href="signal.html">signal</a>
+      </li>
+      <li>
+        <a href="set.html">set</a>
+      </li>
+      <li>
+        <a href="memo.html">memo</a>
+      </li>
+      <li>
+        <a href="effect.html">effect</a>
+      </li>
+      <li>
+        <a href="batch.html">batch</a>
+      </li>
+      <li>
+        <a href="peek.html">peek</a>
+      </li>
+    </ul>
+    <p class="rail-title">Views</p>
+    <ul>
+      <li>
+        <a href="view.html">view</a>
+      </li>
+      <li>
+        <a href="show.html">show</a>
+      </li>
+      <li>
+        <a href="prevent_default.html">prevent_default</a>
+      </li>
+      <li>
+        <a href="render_html.html">render_html</a>
+      </li>
+    </ul>
+    <p class="rail-title">Loading and errors</p>
+    <ul>
+      <li>
+        <a href="resource.html">resource</a>
+      </li>
+      <li>
+        <a href="suspense.html">suspense</a>
+      </li>
+      <li>
+        <a href="action.html">action</a>
+      </li>
+      <li>
+        <a href="is_pending.html">is_pending</a>
+      </li>
+      <li>
+        <a href="error_boundary.html">error_boundary</a>
+      </li>
+    </ul>
+    <p class="rail-title">Owners</p>
+    <ul>
+      <li>
+        <a href="create_root.html">create_root</a>
+      </li>
+      <li>
+        <a href="on_cleanup.html">on_cleanup</a>
+      </li>
+      <li>
+        <a href="dispose.html">dispose</a>
+      </li>
+      <li>
+        <a href="provide_context.html">provide_context</a>
+      </li>
+    </ul>
+    <p class="rail-title">Serving</p>
+    <ul>
+      <li>
+        <a href="reload_pages.html" aria-current="page">reload_pages</a>
+      </li>
+    </ul>
+    <p class="rail-title">Package</p>
+    <ul>
+      <li>
+        <a href="chime-package.html">chime-package</a>
+      </li>
+    </ul>
+  </nav>
+  <main class="site-main"><h1>Reload open pages</h1>
+  <p>Closes the pages that <code>when</code> returns <code>TRUE</code> for, in every tab and window. Each
+browser then loads its page again, and gets what the visitor can see now.
+</p>
+<h2 id="usage">Usage</h2>
+<pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/reload_pages.html">reload_pages</a></span><span class="op">(</span><span class="va">when</span><span class="op">)</span></span></code></pre>
+<h2 id="arguments">Arguments</h2>
+<div class="table-scroll"><table role="presentation" class="table"><tr>
+<td><code>when</code></td>
+<td>
+<p>Function. It names values that the handler of the page gave to
+<code><a href="provide_context.html">provide_context()</a></code>, or that come from <code><a href="https://josiahparry.github.io/doorbell/reference/add_state.html">doorbell::add_state()</a></code>.</p>
+</td>
+</tr></table></div>
+<h2 id="details">Details</h2>
+<p>chime skips a page without a value that <code>when</code> names.
+</p>
+<p>The pages stop at once, and their browsers reload half a second later. By then
+a browser has the new cookie of the response that signs its user out.
+</p>
+<h2 id="value">Value</h2>
+<p>The number of pages, invisibly.
+</p>
+<h2 id="examples">Examples</h2>
+<pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sign_out</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">req</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">id</span> <span class="op">&lt;-</span> <span class="va">req</span><span class="op">$</span><span class="va">session</span><span class="op">$</span><span class="va">user_id</span></span>
+<span>  <span class="fu"><a href="../reference/reload_pages.html">reload_pages</a></span><span class="op">(</span>\<span class="op">(</span><span class="va">user</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/identical.html">identical</a></span><span class="op">(</span><span class="va">user</span><span class="op">$</span><span class="va">id</span>, <span class="va">id</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu">doorbell</span><span class="fu">::</span><span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/response.html">redirect</a></span><span class="op">(</span><span class="st">"/sign-in"</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu">doorbell</span><span class="fu">::</span><span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/add_sessions.html">clear_session</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre>
+</main>
+  <nav class="site-toc" aria-label="On this page">
+    <p class="rail-title">On this page</p>
+    <ul>
+      <li>
+        <a href="#usage">Usage</a>
+      </li>
+      <li>
+        <a href="#arguments">Arguments</a>
+      </li>
+      <li>
+        <a href="#details">Details</a>
+      </li>
+      <li>
+        <a href="#value">Value</a>
+      </li>
+      <li>
+        <a href="#examples">Examples</a>
+      </li>
+    </ul>
+  </nav>
+</div>
+<dialog id="search" aria-label="Search">
+  <input type="search" class="input" placeholder="Search the documentation" aria-label="Search the documentation"/>
+  <ul></ul>
+</dialog>
+</body>
+</html>

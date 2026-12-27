@@ -1,0 +1,207 @@
+# chime
+
+chime builds reactive web pages in R.
+Signals store state, components return views, and chime sends the browser only what changed.
+The model comes from [Leptos](https://leptos.dev), and chime binds its `reactive_graph` crate.
+Pages run on [doorbell](https://github.com/JosiahParry/doorbell), an HTTP and WebSocket server written in Rust.
+
+## Installation
+
+chime needs [Rust](https://rustup.rs) 1.88 or later.
+
+```r
+# install.packages("pak")
+pak::pak("JosiahParry/chime")
+```
+
+## A counter
+
+```r
+library(chime)
+library(doorbell)
+library(htmltools)
+
+counter <- function() {
+  count <- signal(0)
+
+  view(
+    tags$button(on_click = \() set(count, count() + 1), "Add one"),
+    tags$p(class = \() if (count() > 9) "high", "Count: ", count)
+  )
+}
+
+router() |>
+  route_get("/", counter) |>
+  serve()
+```
+
+chime calls `counter()` once for each visitor and sends complete HTML.
+A click runs `on_click` in R.
+Two parts of this view read `count`: the class of the paragraph and the number in it.
+chime updates those two and leaves the rest of the page alone.
+
+## Reactive values
+
+| Function | Use |
+| --- | --- |
+| `signal()` | A value you can change with `set()` or `update()`. |
+| `memo()` | A value computed from others. Its readers run only when the result changes. |
+| `effect()` | Code that runs when a value it read changes. |
+| `resource()` | Data that chime loads through a promise. |
+| `action()` | Asynchronous work that starts when you call `dispatch()`. |
+
+Call a reactive value to read it: `count()`.
+Every function that reads one follows it, so you never list dependencies.
+
+## Slots
+
+Put a reactive value or a function in a tag, and chime treats that position as a slot.
+
+```r
+tags$p("Total: ", \() sum(prices()))
+tags$button(disabled = \() !is_valid(), "Save")
+tags$input(bind_value = name)
+```
+
+Use `show()` for conditions and `lapply()` for lists.
+
+```r
+tags$ul(\() lapply(todos(), \(todo) tags$li(todo$text)))
+```
+
+In a table, put the function inside `tags$tbody()`.
+
+## Loading data
+
+A resource calls a function that returns a promise, and R keeps serving other visitors until it resolves.
+`suspense()` shows a fallback until the data arrives.
+`transition()` keeps the old content on the page while chime loads new data.
+
+```r
+forecast <- function() {
+  city <- signal("Oslo")
+  weather <- resource(\() get_weather(city()))
+
+  view(
+    tags$input(bind_value = debounce(city, 300)),
+    transition(
+      tags$p(\() weather()$summary),
+      fallback = "Loading..."
+    )
+  )
+}
+```
+
+Here `get_weather()` returns a promise from an asynchronous HTTP request.
+chime does not move R code to another process, so slow R code still stops every visitor.
+
+Put an `error_boundary()` around a part of the page that can fail.
+
+## Pages and routes
+
+A page is a doorbell handler that returns HTML.
+If the HTML contains a signal, a function or an event handler, chime keeps the page connected to R.
+Return a `view()` from a page where nothing changes, because plain tags lose their title and stylesheets.
+
+```r
+doorbell::router() |>
+  doorbell::route_get("/health", "ok") |>
+  doorbell::route_get("/", counter) |>
+  doorbell::route_get("/users/{id}", \(req) user_page(req$params$id)) |>
+  doorbell::serve(port = 8080)
+```
+
+## Examples
+
+| Example | Shows |
+| --- | --- |
+| `counter.R` | A signal, a memo, and a condition |
+| `todo.R` | A list that visitors add to, filter, and change |
+| `form.R` | A form with a message for each field, and a slow save |
+| `table.R` | Search, sorting, and pages on SQLite |
+| `live-chart.R` | An SVG chart that all visitors see change |
+| `board.R` | A task board that all visitors share |
+| `chat.R` | A chat room that knows who is there |
+| `dashboard.R` | Loading states, retries, and refetching |
+| `slow-work.R` | Slow R code in another process, with mirai |
+| `upload.R` | A file upload with progress |
+| `pages.R` | Several pages with the same navigation |
+| `theme.R` | A light and a dark theme, through context |
+| `sign-in.R` | Passwords, sessions, and signing out in every tab |
+| `ricochet.R` | The signed-in user on ricochet |
+| `basecoat.R` | Components from basecoat |
+
+Most of them use [basecoat](https://github.com/ricochet-rs/basecoat) for their styles.
+Some need other packages too:
+
+```r
+install.packages(c("DBI", "RSQLite", "jose", "mirai", "sodium"))
+pak::pak("ricochet-rs/basecoat")
+```
+
+```r
+source(system.file("examples", "todo.R", package = "chime"))
+```
+
+## Guides
+
+- [Share state between components and visitors](https://josiahparry.github.io/chime/articles/state.html)
+- [Keep the page working during slow code](https://josiahparry.github.io/chime/articles/slow-code.html)
+
+## Limits
+
+- One R process stores the signals.
+  Behind a load balancer, send each visitor to the same process.
+- R renders one page at a time.
+  Use promises for anything that waits, such as a request to another server.
+- An app needs JavaScript in the browser.
+  Without it, visitors see the first HTML and cannot interact with it.
+- A page checks the user when it opens and when it reconnects.
+  Call `reload_pages()` when a user signs out, as `?chime` shows.
+
+## Guides
+
+- [Share state between components and visitors](https://josiahparry.github.io/chime/articles/state.md): Choose whether a value belongs to one tab, one page, or every visitor.
+- [Keep the page working during slow code](https://josiahparry.github.io/chime/articles/slow-code.md): Use promises and other processes so that one visitor never holds up the rest.
+
+## Reference
+
+- [signal](https://josiahparry.github.io/chime/reference/signal.md): Signals
+- [set](https://josiahparry.github.io/chime/reference/set.md): Change a signal
+- [memo](https://josiahparry.github.io/chime/reference/memo.md): Memos
+- [effect](https://josiahparry.github.io/chime/reference/effect.md): Effects
+- [batch](https://josiahparry.github.io/chime/reference/batch.md): Change several signals at once
+- [peek](https://josiahparry.github.io/chime/reference/peek.md): Read without following
+- [view](https://josiahparry.github.io/chime/reference/view.md): Views
+- [show](https://josiahparry.github.io/chime/reference/show.md): Show content on a condition
+- [prevent_default](https://josiahparry.github.io/chime/reference/prevent_default.md): Event handlers
+- [render_html](https://josiahparry.github.io/chime/reference/render_html.md): Render a view to a string
+- [resource](https://josiahparry.github.io/chime/reference/resource.md): Load data without blocking R
+- [suspense](https://josiahparry.github.io/chime/reference/suspense.md): Wait for resources
+- [action](https://josiahparry.github.io/chime/reference/action.md): Run asynchronous work on demand
+- [is_pending](https://josiahparry.github.io/chime/reference/is_pending.md): Follow the state of a resource or action
+- [error_boundary](https://josiahparry.github.io/chime/reference/error_boundary.md): Catch errors in a view
+- [create_root](https://josiahparry.github.io/chime/reference/create_root.md): Own reactive objects
+- [on_cleanup](https://josiahparry.github.io/chime/reference/on_cleanup.md): Run code when the owner ends
+- [dispose](https://josiahparry.github.io/chime/reference/dispose.md): Dispose of a reactive object
+- [provide_context](https://josiahparry.github.io/chime/reference/provide_context.md): Context
+- [reload_pages](https://josiahparry.github.io/chime/reference/reload_pages.md): Reload open pages
+- [chime-package](https://josiahparry.github.io/chime/reference/chime-package.md): chime: Reactive User Interfaces from the Server
+
+## Example apps
+
+- [basecoat.R](https://josiahparry.github.io/chime/examples/basecoat.md): A sign-up form with components from basecoat.
+- [board.R](https://josiahparry.github.io/chime/examples/board.md): A task board that all visitors share. Open it in two windows.
+- [chat.R](https://josiahparry.github.io/chime/examples/chat.md): A chat room. Open it in two windows.
+- [counter.R](https://josiahparry.github.io/chime/examples/counter.md): A counter in one component.
+- [dashboard.R](https://josiahparry.github.io/chime/examples/dashboard.md): Two slow answers that load after the page.
+- [form.R](https://josiahparry.github.io/chime/examples/form.md): A form that checks each field, and saves without blocking R.
+- [live-chart.R](https://josiahparry.github.io/chime/examples/live-chart.md): A chart that every visitor sees change at the same time.
+- [pages.R](https://josiahparry.github.io/chime/examples/pages.md): Several pages with the same navigation, and one page for each species.
+- [ricochet.R](https://josiahparry.github.io/chime/examples/ricochet.md): A live page that knows who is signed in to ricochet.
+- [sign-in.R](https://josiahparry.github.io/chime/examples/sign-in.md): Members see a shared notice board, and admins can clear it.
+- [slow-work.R](https://josiahparry.github.io/chime/examples/slow-work.md): Slow R code that runs in another process, so the page and every other visitor keep working.
+- [table.R](https://josiahparry.github.io/chime/examples/table.md): A table that SQLite filters, sorts, and splits into pages.
+- [theme.R](https://josiahparry.github.io/chime/examples/theme.md): A theme that any component can read or change.
+- [todo.R](https://josiahparry.github.io/chime/examples/todo.md): A todo list.
+- [upload.R](https://josiahparry.github.io/chime/examples/upload.md): Upload a CSV file, watch its progress, and see what it contains.

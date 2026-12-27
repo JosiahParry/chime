@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guides | chime</title>
+<link rel="alternate" type="text/markdown" href="index.md">
+<link rel="stylesheet" href="../basecoat.css">
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="../site.css">
+<script src="../site.js" data-root="../"></script>
+<script src="../basecoat.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="site-container">
+    <a class="site-brand" href="../index.html">chime</a>
+    <span class="badge" data-variant="secondary">0.1.0</span>
+    <nav class="site-nav">
+      <a href="../articles/index.html" class="btn" data-variant="secondary" data-size="sm" aria-current="page">Guides</a>
+      <a href="../reference/index.html" class="btn" data-variant="ghost" data-size="sm">Reference</a>
+      <a href="../examples/index.html" class="btn" data-variant="ghost" data-size="sm">Examples</a>
+      <a href="../news.html" class="btn" data-variant="ghost" data-size="sm">News</a>
+    </nav>
+    <button type="button" id="search-button" class="btn action-button" data-variant="outline" data-size="sm">
+      Search
+      <kbd class="kbd">/</kbd>
+    </button>
+    <a href="https://github.com/JosiahParry/chime" class="btn" data-variant="ghost" data-size="sm">GitHub</a>
+    <button type="button" data-slot="theme-switcher" aria-label="Toggle dark mode" data-tooltip="Toggle dark mode" data-side="bottom" data-align="end" onclick="window.basecoat.theme.toggle()" class="btn size-8" data-variant="outline" data-size="icon">
+      <span class="hidden dark:block"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg></span>
+      <span class="block dark:hidden"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></svg></span>
+    </button>
+  </div>
+</header>
+<div class="site-container site-shell"><main class="site-main"><h1>Guides</h1>
+  <h2 id="guides">Guides</h2>
+  <ul class="index-list">
+<li>
+      <a href="state.html">Share state between components and visitors</a>
+      <p>Choose whether a value belongs to one tab, one page, or every visitor.</p>
+    </li>
+    <li>
+      <a href="slow-code.html">Keep the page working during slow code</a>
+      <p>Use promises and other processes so that one visitor never holds up the rest.</p>
+    </li>
+  </ul></main></div>
+<dialog id="search" aria-label="Search">
+  <input type="search" class="input" placeholder="Search the documentation" aria-label="Search the documentation"/>
+  <ul></ul>
+</dialog>
+</body>
+</html>

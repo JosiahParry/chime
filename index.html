@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>chime</title>
+<link rel="alternate" type="text/markdown" href="index.md">
+<link rel="stylesheet" href="basecoat.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="site.css">
+<script src="site.js" data-root=""></script>
+<script src="basecoat.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="site-container">
+    <a class="site-brand" href="index.html">chime</a>
+    <span class="badge" data-variant="secondary">0.1.0</span>
+    <nav class="site-nav">
+      <a href="articles/index.html" class="btn" data-variant="ghost" data-size="sm">Guides</a>
+      <a href="reference/index.html" class="btn" data-variant="ghost" data-size="sm">Reference</a>
+      <a href="examples/index.html" class="btn" data-variant="ghost" data-size="sm">Examples</a>
+      <a href="news.html" class="btn" data-variant="ghost" data-size="sm">News</a>
+    </nav>
+    <button type="button" id="search-button" class="btn action-button" data-variant="outline" data-size="sm">
+      Search
+      <kbd class="kbd">/</kbd>
+    </button>
+    <a href="https://github.com/JosiahParry/chime" class="btn" data-variant="ghost" data-size="sm">GitHub</a>
+    <button type="button" data-slot="theme-switcher" aria-label="Toggle dark mode" data-tooltip="Toggle dark mode" data-side="bottom" data-align="end" onclick="window.basecoat.theme.toggle()" class="btn size-8" data-variant="outline" data-size="icon">
+      <span class="hidden dark:block"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg></span>
+      <span class="block dark:hidden"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></svg></span>
+    </button>
+  </div>
+</header>
+<div class="site-container site-shell">
+  <main class="site-main"><div class="hero">
+    <div>
+      <h1>Reactive web pages from R</h1>
+      <p class="lead">Build web pages from signals, memos, effects, and resources. Components return views, and chime sends the browser only what changed.
+</p>
+      <p>
+        <a class="btn" href="articles/index.html">Read the guides</a>
+        <a class="btn" data-variant="outline" href="examples/index.html">See examples</a>
+      </p>
+    </div>
+    <div><div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">counter</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">count</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/signal.html">signal</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span>
+<span>  <span class="va">tags</span><span class="op">$</span><span class="fu">button</span><span class="op">(</span></span>
+<span>    on_click <span class="op">=</span> \<span class="op">(</span><span class="op">)</span> <span class="fu"><a href="reference/set.html">set</a></span><span class="op">(</span><span class="va">count</span>, <span class="fu">count</span><span class="op">(</span><span class="op">)</span> <span class="op">+</span> <span class="fl">1</span><span class="op">)</span>,</span>
+<span>    <span class="st">"Clicked "</span>, <span class="va">count</span>, <span class="st">" times"</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/router.html">router</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/route.html">route_get</a></span><span class="op">(</span><span class="st">"/"</span>, <span class="va">counter</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/serve.html">serve</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div></div>
+  </div>
+  
+<h2 id="installation">Installation</h2>
+<p>chime needs <a href="https://rustup.rs">Rust</a> 1.88 or later.</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
+<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html">pak</a></span><span class="op">(</span><span class="st">"JosiahParry/chime"</span><span class="op">)</span></span></code></pre></div>
+<h2 id="a-counter">A counter</h2>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://josiahparry.github.io/chime/">chime</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://josiahparry.github.io/doorbell/">doorbell</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/rstudio/htmltools">htmltools</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">counter</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">count</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/signal.html">signal</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span>
+<span></span>
+<span>  <span class="fu"><a href="reference/view.html">view</a></span><span class="op">(</span></span>
+<span>    <span class="va">tags</span><span class="op">$</span><span class="fu">button</span><span class="op">(</span>on_click <span class="op">=</span> \<span class="op">(</span><span class="op">)</span> <span class="fu"><a href="reference/set.html">set</a></span><span class="op">(</span><span class="va">count</span>, <span class="fu">count</span><span class="op">(</span><span class="op">)</span> <span class="op">+</span> <span class="fl">1</span><span class="op">)</span>, <span class="st">"Add one"</span><span class="op">)</span>,</span>
+<span>    <span class="va">tags</span><span class="op">$</span><span class="fu">p</span><span class="op">(</span>class <span class="op">=</span> \<span class="op">(</span><span class="op">)</span> <span class="kw">if</span> <span class="op">(</span><span class="fu">count</span><span class="op">(</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">9</span><span class="op">)</span> <span class="st">"high"</span>, <span class="st">"Count: "</span>, <span class="va">count</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/router.html">router</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/route.html">route_get</a></span><span class="op">(</span><span class="st">"/"</span>, <span class="va">counter</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/serve.html">serve</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<p>chime calls <code>counter()</code> once for each visitor and sends complete HTML.
+A click runs <code>on_click</code> in R.
+Two parts of this view read <code>count</code>: the class of the paragraph and the number in it.
+chime updates those two and leaves the rest of the page alone.</p>
+<h2 id="reactive-values">Reactive values</h2>
+<div class="table-scroll"><table class="table">
+<thead><tr>
+<th>Function</th>
+<th>Use</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code><a href="reference/signal.html">signal()</a></code></td>
+<td>A value you can change with <code><a href="reference/set.html">set()</a></code> or <code><a href="reference/set.html">update()</a></code>.</td>
+</tr>
+<tr>
+<td><code><a href="reference/memo.html">memo()</a></code></td>
+<td>A value computed from others. Its readers run only when the result changes.</td>
+</tr>
+<tr>
+<td><code><a href="reference/effect.html">effect()</a></code></td>
+<td>Code that runs when a value it read changes.</td>
+</tr>
+<tr>
+<td><code><a href="reference/resource.html">resource()</a></code></td>
+<td>Data that chime loads through a promise.</td>
+</tr>
+<tr>
+<td><code><a href="reference/action.html">action()</a></code></td>
+<td>Asynchronous work that starts when you call <code><a href="reference/action.html">dispatch()</a></code>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Call a reactive value to read it: <code>count()</code>.
+Every function that reads one follows it, so you never list dependencies.</p>
+<h2 id="slots">Slots</h2>
+<p>Put a reactive value or a function in a tag, and chime treats that position as a slot.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">tags</span><span class="op">$</span><span class="fu">p</span><span class="op">(</span><span class="st">"Total: "</span>, \<span class="op">(</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="fu">prices</span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">tags</span><span class="op">$</span><span class="fu">button</span><span class="op">(</span>disabled <span class="op">=</span> \<span class="op">(</span><span class="op">)</span> <span class="op">!</span><span class="fu">is_valid</span><span class="op">(</span><span class="op">)</span>, <span class="st">"Save"</span><span class="op">)</span></span>
+<span><span class="va">tags</span><span class="op">$</span><span class="fu">input</span><span class="op">(</span>bind_value <span class="op">=</span> <span class="va">name</span><span class="op">)</span></span></code></pre></div>
+<p>Use <code><a href="reference/show.html">show()</a></code> for conditions and <code><a href="https://rdrr.io/r/base/lapply.html">lapply()</a></code> for lists.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">tags</span><span class="op">$</span><span class="fu">ul</span><span class="op">(</span>\<span class="op">(</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html">lapply</a></span><span class="op">(</span><span class="fu">todos</span><span class="op">(</span><span class="op">)</span>, \<span class="op">(</span><span class="va">todo</span><span class="op">)</span> <span class="va">tags</span><span class="op">$</span><span class="fu">li</span><span class="op">(</span><span class="va">todo</span><span class="op">$</span><span class="va">text</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>In a table, put the function inside <code>tags$tbody()</code>.</p>
+<h2 id="loading-data">Loading data</h2>
+<p>A resource calls a function that returns a promise, and R keeps serving other visitors until it resolves.
+<code><a href="reference/suspense.html">suspense()</a></code> shows a fallback until the data arrives.
+<code><a href="reference/suspense.html">transition()</a></code> keeps the old content on the page while chime loads new data.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">forecast</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">city</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/signal.html">signal</a></span><span class="op">(</span><span class="st">"Oslo"</span><span class="op">)</span></span>
+<span>  <span class="va">weather</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/resource.html">resource</a></span><span class="op">(</span>\<span class="op">(</span><span class="op">)</span> <span class="fu">get_weather</span><span class="op">(</span><span class="fu">city</span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span>  <span class="fu"><a href="reference/view.html">view</a></span><span class="op">(</span></span>
+<span>    <span class="va">tags</span><span class="op">$</span><span class="fu">input</span><span class="op">(</span>bind_value <span class="op">=</span> <span class="fu"><a href="reference/prevent_default.html">debounce</a></span><span class="op">(</span><span class="va">city</span>, <span class="fl">300</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    <span class="fu"><a href="reference/suspense.html">transition</a></span><span class="op">(</span></span>
+<span>      <span class="va">tags</span><span class="op">$</span><span class="fu">p</span><span class="op">(</span>\<span class="op">(</span><span class="op">)</span> <span class="fu">weather</span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">summary</span><span class="op">)</span>,</span>
+<span>      fallback <span class="op">=</span> <span class="st">"Loading..."</span></span>
+<span>    <span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+<p>Here <code>get_weather()</code> returns a promise from an asynchronous HTTP request.
+chime does not move R code to another process, so slow R code still stops every visitor.</p>
+<p>Put an <code><a href="reference/error_boundary.html">error_boundary()</a></code> around a part of the page that can fail.</p>
+<h2 id="pages-and-routes">Pages and routes</h2>
+<p>A page is a doorbell handler that returns HTML.
+If the HTML contains a signal, a function or an event handler, chime keeps the page connected to R.
+Return a <code><a href="reference/view.html">view()</a></code> from a page where nothing changes, because plain tags lose their title and stylesheets.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">doorbell</span><span class="fu">::</span><span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/router.html">router</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">doorbell</span><span class="fu">::</span><span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/route.html">route_get</a></span><span class="op">(</span><span class="st">"/health"</span>, <span class="st">"ok"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">doorbell</span><span class="fu">::</span><span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/route.html">route_get</a></span><span class="op">(</span><span class="st">"/"</span>, <span class="va">counter</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">doorbell</span><span class="fu">::</span><span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/route.html">route_get</a></span><span class="op">(</span><span class="st">"/users/{id}"</span>, \<span class="op">(</span><span class="va">req</span><span class="op">)</span> <span class="fu">user_page</span><span class="op">(</span><span class="va">req</span><span class="op">$</span><span class="va">params</span><span class="op">$</span><span class="va">id</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">doorbell</span><span class="fu">::</span><span class="fu"><a href="https://josiahparry.github.io/doorbell/reference/serve.html">serve</a></span><span class="op">(</span>port <span class="op">=</span> <span class="fl">8080</span><span class="op">)</span></span></code></pre></div>
+<h2 id="examples">Examples</h2>
+<div class="table-scroll"><table class="table">
+<thead><tr>
+<th>Example</th>
+<th>Shows</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>counter.R</code></td>
+<td>A signal, a memo, and a condition</td>
+</tr>
+<tr>
+<td><code>todo.R</code></td>
+<td>A list that visitors add to, filter, and change</td>
+</tr>
+<tr>
+<td><code>form.R</code></td>
+<td>A form with a message for each field, and a slow save</td>
+</tr>
+<tr>
+<td><code>table.R</code></td>
+<td>Search, sorting, and pages on SQLite</td>
+</tr>
+<tr>
+<td><code>live-chart.R</code></td>
+<td>An SVG chart that all visitors see change</td>
+</tr>
+<tr>
+<td><code>board.R</code></td>
+<td>A task board that all visitors share</td>
+</tr>
+<tr>
+<td><code>chat.R</code></td>
+<td>A chat room that knows who is there</td>
+</tr>
+<tr>
+<td><code>dashboard.R</code></td>
+<td>Loading states, retries, and refetching</td>
+</tr>
+<tr>
+<td><code>slow-work.R</code></td>
+<td>Slow R code in another process, with mirai</td>
+</tr>
+<tr>
+<td><code>upload.R</code></td>
+<td>A file upload with progress</td>
+</tr>
+<tr>
+<td><code>pages.R</code></td>
+<td>Several pages with the same navigation</td>
+</tr>
+<tr>
+<td><code>theme.R</code></td>
+<td>A light and a dark theme, through context</td>
+</tr>
+<tr>
+<td><code>sign-in.R</code></td>
+<td>Passwords, sessions, and signing out in every tab</td>
+</tr>
+<tr>
+<td><code>ricochet.R</code></td>
+<td>The signed-in user on ricochet</td>
+</tr>
+<tr>
+<td><code>basecoat.R</code></td>
+<td>Components from basecoat</td>
+</tr>
+</tbody>
+</table></div>
+<p>Most of them use <a href="https://github.com/ricochet-rs/basecoat">basecoat</a> for their styles.
+Some need other packages too:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="st">"DBI"</span>, <span class="st">"RSQLite"</span>, <span class="st">"jose"</span>, <span class="st">"mirai"</span>, <span class="st">"sodium"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html">pak</a></span><span class="op">(</span><span class="st">"ricochet-rs/basecoat"</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/source.html">source</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html">system.file</a></span><span class="op">(</span><span class="st">"examples"</span>, <span class="st">"todo.R"</span>, package <span class="op">=</span> <span class="st">"chime"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<h2 id="guides">Guides</h2>
+<ul>
+<li><a href="articles/state.html">Share state between components and visitors</a></li>
+<li><a href="articles/slow-code.html">Keep the page working during slow code</a></li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>One R process stores the signals.
+Behind a load balancer, send each visitor to the same process.</li>
+<li>R renders one page at a time.
+Use promises for anything that waits, such as a request to another server.</li>
+<li>An app needs JavaScript in the browser.
+Without it, visitors see the first HTML and cannot interact with it.</li>
+<li>A page checks the user when it opens and when it reconnects.
+Call <code><a href="reference/reload_pages.html">reload_pages()</a></code> when a user signs out, as <code><a href="reference/chime-package.html">?chime</a></code> shows.</li>
+</ul></main>
+  <nav class="site-toc" aria-label="On this page">
+    <p class="rail-title">On this page</p>
+    <ul>
+      <li>
+        <a href="#installation">Installation</a>
+      </li>
+      <li>
+        <a href="#a-counter">A counter</a>
+      </li>
+      <li>
+        <a href="#reactive-values">Reactive values</a>
+      </li>
+      <li>
+        <a href="#slots">Slots</a>
+      </li>
+      <li>
+        <a href="#loading-data">Loading data</a>
+      </li>
+      <li>
+        <a href="#pages-and-routes">Pages and routes</a>
+      </li>
+      <li>
+        <a href="#examples">Examples</a>
+      </li>
+      <li>
+        <a href="#guides">Guides</a>
+      </li>
+      <li>
+        <a href="#limits">Limits</a>
+      </li>
+    </ul>
+  </nav>
+</div>
+<dialog id="search" aria-label="Search">
+  <input type="search" class="input" placeholder="Search the documentation" aria-label="Search the documentation"/>
+  <ul></ul>
+</dialog>
+</body>
+</html>
