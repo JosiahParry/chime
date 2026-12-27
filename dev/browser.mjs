@@ -120,7 +120,7 @@ const open = async (url, { setup = "", ready = "connected" } = {}) => {
       writeFileSync(join(shots, `${name}.png`), Buffer.from(data, "base64"));
     },
   };
-  await until(() => run(`document.documentElement?.dataset.chime === ${JSON.stringify(ready)}`));
+  if (ready) await until(() => run(`document.documentElement?.dataset.chime === ${JSON.stringify(ready)}`));
   return page;
 };
 
@@ -235,7 +235,7 @@ const suites = {
       await page.click("button");
     };
     const at = (page, path) => until(() => page.run(`location.pathname + location.search === ${JSON.stringify(path)} && document.readyState === "complete" && document.documentElement.dataset.chime === ${path.startsWith("/sign-in") ? "undefined" : `"connected"`}`));
-    const ann = await open(urls["sign-in"]);
+    const ann = await open(urls["sign-in"], { ready: null });
     check("a visitor lands on the sign-in page", await at(ann, "/sign-in"), await ann.run("location.href"));
     await signIn(ann, "ann@example.com", "rose");
     check("a wrong password shows a message", (await at(ann, "/sign-in?wrong=1")) && /Wrong email/.test(await ann.run("document.body.innerText")));
