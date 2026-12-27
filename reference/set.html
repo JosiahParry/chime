@@ -50,7 +50,7 @@
         <a href="effect.html">effect</a>
       </li>
       <li>
-        <a href="batch.html">batch</a>
+        <a href="listen.html">listen</a>
       </li>
       <li>
         <a href="peek.html">peek</a>
@@ -66,9 +66,6 @@
       </li>
       <li>
         <a href="prevent_default.html">prevent_default</a>
-      </li>
-      <li>
-        <a href="render_html.html">render_html</a>
       </li>
     </ul>
     <p class="rail-title">Loading and errors</p>
@@ -91,9 +88,6 @@
     </ul>
     <p class="rail-title">Owners</p>
     <ul>
-      <li>
-        <a href="create_root.html">create_root</a>
-      </li>
       <li>
         <a href="on_cleanup.html">on_cleanup</a>
       </li>
@@ -143,8 +137,8 @@ the next fetch.</p>
 <h2 id="details">Details</h2>
 <p><code><a href="../reference/set.html">update()</a></code> is a method for the generic in the stats package.
 </p>
-<p>Effects and slots that read the signal run before <code><a href="../reference/set.html">set()</a></code> returns, unless a
-<code><a href="batch.html">batch()</a></code> or an event handler is running.
+<p>Effects and slots that read the signal run before <code><a href="../reference/set.html">set()</a></code> returns. In an
+event handler, they wait until the handler ends.
 </p>
 <h2 id="value">Value</h2>
 <p><code>x</code>, invisibly.

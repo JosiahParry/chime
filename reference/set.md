@@ -21,8 +21,8 @@ the next fetch. |
 
 `update()` is a method for the generic in the stats package.
 
-Effects and slots that read the signal run before `set()` returns, unless a
-[`batch()`](batch.md) or an event handler is running.
+Effects and slots that read the signal run before `set()` returns. In an
+event handler, they wait until the handler ends.
 
 ## Value
 

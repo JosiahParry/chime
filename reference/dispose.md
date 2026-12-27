@@ -1,7 +1,6 @@
 # Dispose of a reactive object
 
-Stops an effect, or removes a signal, a memo, a resource, an action, or
-everything a [`create_root()`](create_root.md) call created.
+Stops an effect, or removes a signal, a memo, a resource, or an action.
 
 ## Usage
 

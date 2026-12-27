@@ -170,18 +170,16 @@ source(system.file("examples", "todo.R", package = "chime"))
 - [set](https://josiahparry.github.io/chime/reference/set.md): Change a signal
 - [memo](https://josiahparry.github.io/chime/reference/memo.md): Memos
 - [effect](https://josiahparry.github.io/chime/reference/effect.md): Effects
-- [batch](https://josiahparry.github.io/chime/reference/batch.md): Change several signals at once
+- [listen](https://josiahparry.github.io/chime/reference/listen.md): Listen to server-sent events
 - [peek](https://josiahparry.github.io/chime/reference/peek.md): Read without following
 - [view](https://josiahparry.github.io/chime/reference/view.md): Views
 - [show](https://josiahparry.github.io/chime/reference/show.md): Show content on a condition
 - [prevent_default](https://josiahparry.github.io/chime/reference/prevent_default.md): Event handlers
-- [render_html](https://josiahparry.github.io/chime/reference/render_html.md): Render a view to a string
 - [resource](https://josiahparry.github.io/chime/reference/resource.md): Load data without blocking R
 - [suspense](https://josiahparry.github.io/chime/reference/suspense.md): Wait for resources
 - [action](https://josiahparry.github.io/chime/reference/action.md): Run asynchronous work on demand
 - [is_pending](https://josiahparry.github.io/chime/reference/is_pending.md): Follow the state of a resource or action
 - [error_boundary](https://josiahparry.github.io/chime/reference/error_boundary.md): Catch errors in a view
-- [create_root](https://josiahparry.github.io/chime/reference/create_root.md): Own reactive objects
 - [on_cleanup](https://josiahparry.github.io/chime/reference/on_cleanup.md): Run code when the owner ends
 - [dispose](https://josiahparry.github.io/chime/reference/dispose.md): Dispose of a reactive object
 - [provide_context](https://josiahparry.github.io/chime/reference/provide_context.md): Context
@@ -195,6 +193,7 @@ source(system.file("examples", "todo.R", package = "chime"))
 - [chat.R](https://josiahparry.github.io/chime/examples/chat.md): A chat room. Open it in two windows.
 - [counter.R](https://josiahparry.github.io/chime/examples/counter.md): A counter in one component.
 - [dashboard.R](https://josiahparry.github.io/chime/examples/dashboard.md): Two slow answers that load after the page.
+- [events.R](https://josiahparry.github.io/chime/examples/events.md): Live orders. Open it in two windows, and order from another program too:
 - [form.R](https://josiahparry.github.io/chime/examples/form.md): A form that checks each field, and saves without blocking R.
 - [live-chart.R](https://josiahparry.github.io/chime/examples/live-chart.md): A chart that every visitor sees change at the same time.
 - [pages.R](https://josiahparry.github.io/chime/examples/pages.md): Several pages with the same navigation, and one page for each species.
@@ -204,4 +203,3 @@ source(system.file("examples", "todo.R", package = "chime"))
 - [table.R](https://josiahparry.github.io/chime/examples/table.md): A table that SQLite filters, sorts, and splits into pages.
 - [theme.R](https://josiahparry.github.io/chime/examples/theme.md): A theme that any component can read or change.
 - [todo.R](https://josiahparry.github.io/chime/examples/todo.md): A todo list.
-- [upload.R](https://josiahparry.github.io/chime/examples/upload.md): Upload a CSV file, watch its progress, and see what it contains.

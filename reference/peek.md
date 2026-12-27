@@ -1,14 +1,11 @@
 # Read without following
 
 `peek()` returns the current value of a signal, memo, resource, or action.
-`untrack()` does the same for every read in an expression.
 
 ## Usage
 
 ``` r
 peek(x)
-
-untrack(expr)
 ```
 
 ## Arguments
@@ -16,7 +13,6 @@ untrack(expr)
 |  |  |
 |----|----|
 | `x` | A [`signal()`](signal.md), [`memo()`](memo.md), [`resource()`](resource.md) or [`action()`](action.md). |
-| `expr` | An expression. |
 
 ## Details
 
@@ -24,8 +20,7 @@ untrack(expr)
 
 ## Value
 
-`peek()` returns the value of `x`. `untrack()` returns the value of
-`expr`.
+The value of `x`.
 
 ## Examples
 
@@ -36,6 +31,4 @@ step <- signal(10)
 # Runs again when `count` changes, not when `step` does.
 total <- memo(\() count() * peek(step))
 total()
-
-untrack(count() + step())
 ```

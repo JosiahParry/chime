@@ -50,7 +50,7 @@
         <a href="effect.html">effect</a>
       </li>
       <li>
-        <a href="batch.html">batch</a>
+        <a href="listen.html">listen</a>
       </li>
       <li>
         <a href="peek.html" aria-current="page">peek</a>
@@ -66,9 +66,6 @@
       </li>
       <li>
         <a href="prevent_default.html">prevent_default</a>
-      </li>
-      <li>
-        <a href="render_html.html">render_html</a>
       </li>
     </ul>
     <p class="rail-title">Loading and errors</p>
@@ -91,9 +88,6 @@
     </ul>
     <p class="rail-title">Owners</p>
     <ul>
-      <li>
-        <a href="create_root.html">create_root</a>
-      </li>
       <li>
         <a href="on_cleanup.html">on_cleanup</a>
       </li>
@@ -119,34 +113,22 @@
   </nav>
   <main class="site-main"><h1>Read without following</h1>
   <p><code><a href="../reference/peek.html">peek()</a></code> returns the current value of a signal, memo, resource, or action.
-<code><a href="../reference/peek.html">untrack()</a></code> does the same for every read in an expression.
 </p>
 <h2 id="usage">Usage</h2>
 <pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/peek.html">peek</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
-<span></span>
-<span><span class="fu"><a href="../reference/peek.html">untrack</a></span><span class="op">(</span><span class="va">expr</span><span class="op">)</span></span></code></pre>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/peek.html">peek</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span></code></pre>
 <h2 id="arguments">Arguments</h2>
-<div class="table-scroll"><table role="presentation" class="table">
-<tr>
+<div class="table-scroll"><table role="presentation" class="table"><tr>
 <td><code>x</code></td>
 <td>
 <p>A <code><a href="signal.html">signal()</a></code>, <code><a href="memo.html">memo()</a></code>, <code><a href="resource.html">resource()</a></code> or <code><a href="action.html">action()</a></code>.</p>
 </td>
-</tr>
-<tr>
-<td><code>expr</code></td>
-<td>
-<p>An expression.</p>
-</td>
-</tr>
-</table></div>
+</tr></table></div>
 <h2 id="details">Details</h2>
 <p><code><a href="../reference/peek.html">peek()</a></code> returns <code>NULL</code> for a resource that is still loading.
 </p>
 <h2 id="value">Value</h2>
-<p><code><a href="../reference/peek.html">peek()</a></code> returns the value of <code>x</code>. <code><a href="../reference/peek.html">untrack()</a></code> returns the value of
-<code>expr</code>.
+<p>The value of <code>x</code>.
 </p>
 <h2 id="examples">Examples</h2>
 <pre class="downlit sourceCode r">
@@ -155,9 +137,7 @@
 <span></span>
 <span><span class="co"># Runs again when `count` changes, not when `step` does.</span></span>
 <span><span class="va">total</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/memo.html">memo</a></span><span class="op">(</span>\<span class="op">(</span><span class="op">)</span> <span class="fu">count</span><span class="op">(</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="../reference/peek.html">peek</a></span><span class="op">(</span><span class="va">step</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu">total</span><span class="op">(</span><span class="op">)</span></span>
-<span></span>
-<span><span class="fu"><a href="../reference/peek.html">untrack</a></span><span class="op">(</span><span class="fu">count</span><span class="op">(</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/step.html">step</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre>
+<span><span class="fu">total</span><span class="op">(</span><span class="op">)</span></span></code></pre>
 </main>
   <nav class="site-toc" aria-label="On this page">
     <p class="rail-title">On this page</p>

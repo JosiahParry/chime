@@ -50,7 +50,7 @@
         <a href="effect.html">effect</a>
       </li>
       <li>
-        <a href="batch.html">batch</a>
+        <a href="listen.html">listen</a>
       </li>
       <li>
         <a href="peek.html">peek</a>
@@ -66,9 +66,6 @@
       </li>
       <li>
         <a href="prevent_default.html" aria-current="page">prevent_default</a>
-      </li>
-      <li>
-        <a href="render_html.html">render_html</a>
       </li>
     </ul>
     <p class="rail-title">Loading and errors</p>
@@ -91,9 +88,6 @@
     </ul>
     <p class="rail-title">Owners</p>
     <ul>
-      <li>
-        <a href="create_root.html">create_root</a>
-      </li>
       <li>
         <a href="on_cleanup.html">on_cleanup</a>
       </li>
@@ -191,8 +185,8 @@ delayed events first, so its handler reads the current values.
 </p>
 <p>The browser sends all of these, so check them like any other request.
 </p>
-<p>A handler runs in a <code><a href="batch.html">batch()</a></code>. An error in it goes to the R console, and the
-page keeps working. <code>on_submit</code> always prevents the default, because the
+<p>Slots wait until a handler ends, then run once. An error in a handler goes to
+the R console, and the page keeps working. <code>on_submit</code> always prevents the default, because the
 browser would leave the page.
 </p>
 <h2 id="value">Value</h2>

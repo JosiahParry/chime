@@ -27,8 +27,7 @@ An environment or R6 object that you change in place stays identical to
 itself, so chime ignores the change. Create the signal with
 `⁠equal = \(old, new) FALSE⁠` to notify its readers on every write.
 
-A signal belongs to the component, slot, or [`create_root()`](create_root.md) call that created
-it, and chime disposes of both together.
+A signal belongs to the component or slot that created it, and chime disposes of both together.
 A signal created at the top level of a script belongs to the R process, so
 every page can read and change it.
 

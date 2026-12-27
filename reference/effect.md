@@ -19,8 +19,7 @@ effect(fn)
 Use an effect to write a file, log a value, or call another service. To
 compute a value, use [`memo()`](memo.md).
 
-An effect stops when the component, slot, or [`create_root()`](create_root.md) call that
-created it ends. Reading a [`resource()`](resource.md) without a value ends the run early,
+An effect stops when the component or slot that created it ends. Reading a [`resource()`](resource.md) without a value ends the run early,
 and chime runs the effect again when the value arrives.
 
 Inside a page, an error goes to the nearest [`error_boundary()`](error_boundary.md). Outside one,

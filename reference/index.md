@@ -6,7 +6,7 @@
 - [set](set.md): Change a signal
 - [memo](memo.md): Memos
 - [effect](effect.md): Effects
-- [batch](batch.md): Change several signals at once
+- [listen](listen.md): Listen to server-sent events
 - [peek](peek.md): Read without following
 
 ## Views
@@ -14,7 +14,6 @@
 - [view](view.md): Views
 - [show](show.md): Show content on a condition
 - [prevent_default](prevent_default.md): Event handlers
-- [render_html](render_html.md): Render a view to a string
 
 ## Loading and errors
 
@@ -26,7 +25,6 @@
 
 ## Owners
 
-- [create_root](create_root.md): Own reactive objects
 - [on_cleanup](on_cleanup.md): Run code when the owner ends
 - [dispose](dispose.md): Dispose of a reactive object
 - [provide_context](provide_context.md): Context

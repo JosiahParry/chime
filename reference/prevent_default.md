@@ -56,8 +56,8 @@ delayed events first, so its handler reads the current values.
 
 The browser sends all of these, so check them like any other request.
 
-A handler runs in a [`batch()`](batch.md). An error in it goes to the R console, and the
-page keeps working. `on_submit` always prevents the default, because the
+Slots wait until a handler ends, then run once. An error in a handler goes to
+the R console, and the page keeps working. `on_submit` always prevents the default, because the
 browser would leave the page.
 
 ## Value

@@ -50,7 +50,7 @@
         <a href="effect.html">effect</a>
       </li>
       <li>
-        <a href="batch.html">batch</a>
+        <a href="listen.html">listen</a>
       </li>
       <li>
         <a href="peek.html">peek</a>
@@ -66,9 +66,6 @@
       </li>
       <li>
         <a href="prevent_default.html">prevent_default</a>
-      </li>
-      <li>
-        <a href="render_html.html">render_html</a>
       </li>
     </ul>
     <p class="rail-title">Loading and errors</p>
@@ -91,9 +88,6 @@
     </ul>
     <p class="rail-title">Owners</p>
     <ul>
-      <li>
-        <a href="create_root.html">create_root</a>
-      </li>
       <li>
         <a href="on_cleanup.html">on_cleanup</a>
       </li>
@@ -149,8 +143,7 @@ Setting a signal to an equal value does nothing.
 itself, so chime ignores the change. Create the signal with
 <code style="white-space: pre;">⁠equal = \(old, new) FALSE⁠</code> to notify its readers on every write.
 </p>
-<p>A signal belongs to the component, slot, or <code><a href="create_root.html">create_root()</a></code> call that created
-it, and chime disposes of both together.
+<p>A signal belongs to the component or slot that created it, and chime disposes of both together.
 A signal created at the top level of a script belongs to the R process, so
 every page can read and change it.
 </p>

@@ -50,7 +50,7 @@
         <a href="effect.html" aria-current="page">effect</a>
       </li>
       <li>
-        <a href="batch.html">batch</a>
+        <a href="listen.html">listen</a>
       </li>
       <li>
         <a href="peek.html">peek</a>
@@ -66,9 +66,6 @@
       </li>
       <li>
         <a href="prevent_default.html">prevent_default</a>
-      </li>
-      <li>
-        <a href="render_html.html">render_html</a>
       </li>
     </ul>
     <p class="rail-title">Loading and errors</p>
@@ -91,9 +88,6 @@
     </ul>
     <p class="rail-title">Owners</p>
     <ul>
-      <li>
-        <a href="create_root.html">create_root</a>
-      </li>
       <li>
         <a href="on_cleanup.html">on_cleanup</a>
       </li>
@@ -134,8 +128,7 @@
 <p>Use an effect to write a file, log a value, or call another service. To
 compute a value, use <code><a href="memo.html">memo()</a></code>.
 </p>
-<p>An effect stops when the component, slot, or <code><a href="create_root.html">create_root()</a></code> call that
-created it ends. Reading a <code><a href="resource.html">resource()</a></code> without a value ends the run early,
+<p>An effect stops when the component or slot that created it ends. Reading a <code><a href="resource.html">resource()</a></code> without a value ends the run early,
 and chime runs the effect again when the value arrives.
 </p>
 <p>Inside a page, an error goes to the nearest <code><a href="error_boundary.html">error_boundary()</a></code>. Outside one,

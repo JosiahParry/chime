@@ -1,7 +1,7 @@
 # Run code when the owner ends
 
 Registers a function that chime calls once, before the current effect or slot
-runs again, or when the page or the [`create_root()`](create_root.md) call ends.
+runs again, or when the page ends.
 
 ## Usage
 
