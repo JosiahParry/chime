@@ -14,7 +14,7 @@ URL: https://josiahparry.github.io/chime/, https://github.com/JosiahParry/chime
 BugReports: https://github.com/JosiahParry/chime/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-Config/Needs/website: downlit, xml2, yaml, JosiahParry/basecoat
+Config/Needs/website: downlit, xml2, yaml, ricochet-rs/basecoat
 Config/rextendr/version: 0.5.0
 Config/testthat/edition: 3
 SystemRequirements: Cargo (Rust's package manager), rustc >= 1.88.0, xz
@@ -42,7 +42,7 @@ Suggests:
     websocket,
     withr
 Remotes:
-    JosiahParry/basecoat,
+    ricochet-rs/basecoat,
     JosiahParry/doorbell
 Config/roxygen2/version: 8.1.0
 Collate: 
