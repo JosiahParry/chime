@@ -173,6 +173,10 @@
         } else if (message$type == "hello" && is.null(page)) {
           stop_waiting()
           checking <<- TRUE
+          # A layer can fail, and an interrupt can stop it. The browser then
+          # connects again.
+          done <- FALSE
+          on.exit(if (!done) ws$close(1011L, "Interrupted"))
           check_visitor(message, req, function(allowed) {
             checking <<- FALSE
             if (closed) {
@@ -200,6 +204,7 @@
             }
             early <<- list()
           })
+          done <- TRUE
         } else if (!is.null(page) && identical(page$socket, ws)) {
           receive_message(page, message)
         }

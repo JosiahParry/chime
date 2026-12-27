@@ -1006,3 +1006,30 @@ test_that("an interrupt while a page starts or closes ends what it created", {
   })
   expect_identical(ended, 2)
 })
+
+test_that("a browser connects again after an interrupt in a layer", {
+  skip_if_no_client()
+  stop_now <- FALSE
+  layer <- \() {
+    if (stop_now) {
+      stop_now <<- FALSE
+      interrupt()
+    }
+  }
+  url <- local_server(
+    doorbell::router() |>
+      doorbell::route_get("/", counter, layers = list(layer))
+  )
+  token <- page_token(fetch(url)$text)
+  first <- new.env()
+  stop_now <- TRUE
+  # The interrupt can arrive in either call.
+  catch <- \(expr) tryCatch(expr, interrupt = \(cnd) NULL)
+  catch(open_client(url, token, env = first))
+  catch(run_until(\() FALSE, 0.2))
+  expect_false(stop_now)
+  expect_null(the$pages[[token]]$socket)
+  expect_true(run_until(\() length(doorbell:::.doorbell$ws) == 0, 2))
+  open_client(url, token)
+  expect_true(run_until(\() !is.null(the$pages[[token]]$socket), 2))
+})
