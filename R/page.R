@@ -217,6 +217,8 @@ close_page <- function(page) {
   if (is.null(the$pages[[page$id]])) {
     return(invisible())
   }
+  # Also after an interrupt in this function.
+  on.exit(scope_dispose(page$scope))
   utils::remhash(the$pages, page$id)
   the$outgoing[[page$id]] <- NULL
   page$live <- FALSE
@@ -226,7 +228,6 @@ close_page <- function(page) {
     page$socket <- NULL
     socket$close()
   }
-  scope_dispose(page$scope)
   invisible()
 }
 

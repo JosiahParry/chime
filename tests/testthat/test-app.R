@@ -977,3 +977,32 @@ test_that("a file that arrives in part goes away", {
   expect_false(ran)
   expect_false(is.null(the$pages[[page]]))
 })
+
+test_that("an interrupt while a page starts or closes ends what it created", {
+  ended <- 0
+  content <- \() {
+    on_cleanup(\() ended <<- ended + 1)
+    tags$p(\() "x")
+  }
+  page <- new_test_page(content)$page
+  stop_now <- TRUE
+  stop_once <- function(...) {
+    if (stop_now) {
+      stop_now <<- FALSE
+      interrupt()
+    }
+  }
+  local({
+    local_mocked_bindings(cancel_expiry = stop_once)
+    tryCatch(close_page(page), interrupt = \(cnd) NULL)
+  })
+  expect_identical(ended, 1)
+  expect_null(the$pages[[page$id]])
+
+  stop_now <- TRUE
+  local({
+    local_mocked_bindings(new_page = stop_once)
+    tryCatch(new_test_page(content), interrupt = \(cnd) NULL)
+  })
+  expect_identical(ended, 2)
+})

@@ -279,20 +279,23 @@ finish_visit <- function(value, scope, req, route) {
   end <- function() {
     if (!is.null(scope)) scope_dispose(scope)
   }
+  # Until the page owns the scope.
+  on.exit(end())
   if (promises::is.promising(value)) {
-    return(promises::then(
+    waiting <- promises::then(
       value,
       function(value) finish_visit(value, scope, req, route),
       function(error) {
         end()
         stop(error)
       }
-    ))
+    )
+    on.exit()
+    return(waiting)
   }
   is_live <- inherits(value, c("chime::View", "chime::Reactive")) ||
     (inherits(value, c("shiny.tag", "shiny.tag.list")) && has_live_part(value))
   if (!is_live) {
-    end()
     return(value)
   }
 
@@ -306,7 +309,6 @@ finish_visit <- function(value, scope, req, route) {
     }
   }
   if (length(the$pages) >= max_pages) {
-    end()
     return(doorbell::response(
       "Too many open pages. Try again later.",
       status = 503L,
