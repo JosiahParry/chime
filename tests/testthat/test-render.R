@@ -277,7 +277,7 @@ test_that("repeated styles join into one", {
 test_that("the title can return to an earlier one", {
   title <- signal("A")
   t <- new_test_page(\() {
-    \() tagList(tags$head(tags$title(title())), "x")
+    \() tagList(tags$head(tags$title(title()), tags$style("b{}")), "x")
   })
   set(title, "B")
   set(title, "A")

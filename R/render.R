@@ -135,27 +135,31 @@ render <- function(x, ctx) {
   name <- x$name
 
   if (name == "head") {
-    html <- render_all(x$children, ctx)
-    if (page$live && nzchar(html)) {
+    for (child in x$children) {
+      html <- render(child, ctx)
+      if (!page$live || !nzchar(html)) {
+        next
+      }
+      if (startsWith(html, "<title")) {
+        # A browser shows the first title of a new page, and then the last patch.
+        if (!page$started) {
+          page$head <- c(page$head, html)
+          page$title <- page$title %||% html
+        } else if (!identical(html, page$title)) {
+          push_op(page, list("d", html))
+          page$title <- html
+        }
+        next
+      }
       # The browser's copy of a tag with an id may differ from this HTML by now.
       has_id <- page$started && grepl(" data-ch=\"", html, fixed = TRUE)
       is_new <- !html %in% page$head
       if (is_new && !has_id) {
         page$head <- c(page$head, html)
       }
-      title <- regmatches(html, regexpr("<title.*?</title>", html, perl = TRUE))
-      if (page$started) {
-        # The browser needs a new tag in an open page as a patch. A title can
-        # also return to an earlier one.
-        if (is_new || has_id) {
-          push_op(page, list("d", html))
-        } else if (length(title) && !identical(title, page$title)) {
-          push_op(page, list("d", title))
-        }
-      }
-      # A browser shows the first title of a new page, and then the last patch.
-      if (length(title) && (page$started || is.null(page$title))) {
-        page$title <- title
+      # The browser needs a new tag in an open page as a patch.
+      if (page$started && (is_new || has_id)) {
+        push_op(page, list("d", html))
       }
     }
     return("")
