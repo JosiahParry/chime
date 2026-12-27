@@ -12,6 +12,9 @@ source(
   local = helper <- new.env(parent = asNamespace("chime"))
 )
 
+# No browser confirms the patches, and a page past the limit closes.
+options(chime.max_backlog_bytes = Inf)
+
 apis <- list(
   chime = list(signal = signal, set = set, memo = memo, effect = effect),
   plain_r = list(signal = r_sig, set = r_set, memo = r_memo, effect = r_effect)
