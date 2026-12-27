@@ -417,7 +417,10 @@ add_dependency <- function(page, dependency) {
     return()
   }
   folder <- dependency$src$file
-  if (!is.null(folder)) {
+  if (identical(folder, "") && is.null(dependency$package)) {
+    # It has no files, only tags for the <head>.
+    dependency$src <- c(href = "")
+  } else if (!is.null(folder)) {
     if (!is.null(dependency$package)) {
       folder <- system.file(folder, package = dependency$package)
     }

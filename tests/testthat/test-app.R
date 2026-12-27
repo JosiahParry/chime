@@ -920,6 +920,12 @@ test_that("a dependency with any version can load twice", {
   expect_identical(as.character(page$dependencies$d$version), "2")
 })
 
+test_that("a dependency can have no files", {
+  dependency <- htmlDependency("d", "1", "", head = "<meta name=\"a\">")
+  page <- new_test_page(\() tagList(dependency, \() "x"))$page
+  expect_identical(page$dependencies$d$html, "<meta name=\"a\">\n")
+})
+
 test_that("a socket that closes during a check leaves its page to expire", {
   skip_if_no_client()
   withr::local_options(chime.grace_seconds = 0.6)

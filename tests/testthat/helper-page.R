@@ -20,7 +20,10 @@ run_in_scope <- function(fn) {
 # ops sent since the last call.
 new_test_page <- function(content, env = parent.frame()) {
   scope <- scope_create_top()
-  value <- run_in(scope, \() untrack(content()))
+  value <- run_in(scope, \() {
+    provide_context("chime_error", log_view_error)
+    untrack(content())
+  })
   response <- finish_visit(
     view(value),
     scope,
