@@ -899,3 +899,23 @@ test_that("an open page keeps nothing of the content it rendered", {
   gc()
   expect_null(rlang::wref_key(kept))
 })
+
+test_that("a dependency with any version can load twice", {
+  dependency <- function(version) {
+    htmlDependency("d", version, c(href = "https://a.com"), script = "a.js")
+  }
+  twice <- function(...) {
+    versions <- c(...)
+    page <- new_test_page(\() {
+      tagList(lapply(versions, dependency), \() "x")
+    })$page
+    page$dependencies$d$html
+  }
+  html <- "<script src=\"https://a.com/a.js\"></script>\n"
+  expect_identical(twice("1", "1"), html)
+  expect_identical(twice("1.0-beta", "1.0-beta"), html)
+  page <- new_test_page(\() {
+    tagList(dependency("1"), dependency("2"), dependency("1.5"), \() "x")
+  })$page
+  expect_identical(as.character(page$dependencies$d$version), "2")
+})

@@ -399,7 +399,9 @@ add_dependencies <- function(page, dependencies) {
 
 add_dependency <- function(page, dependency) {
   known <- page$dependencies[[dependency$name]]
-  if (!is.null(known) && known$version >= dependency$version) {
+  # `NA` for a version like "1.0-beta". The page then keeps the first one.
+  version <- numeric_version(dependency$version, strict = FALSE)
+  if (!is.null(known) && !isTRUE(version > known$version)) {
     return()
   }
   folder <- dependency$src$file
@@ -419,10 +421,7 @@ add_dependency <- function(page, dependency) {
     htmltools::renderDependencies(list(dependency), srcType = "href"),
     "\n"
   )
-  page$dependencies[[dependency$name]] <- list(
-    version = package_version(dependency$version, strict = FALSE),
-    html = html
-  )
+  page$dependencies[[dependency$name]] <- list(version = version, html = html)
   if (page$started) {
     push_op(page, list("d", html))
   }
