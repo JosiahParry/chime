@@ -273,3 +273,14 @@ test_that("repeated styles join into one", {
     list(list("a", "1", "style", "margin: 0; color: blue"))
   )
 })
+
+test_that("the title can return to an earlier one", {
+  title <- signal("A")
+  t <- new_test_page(\() {
+    \() tagList(tags$head(tags$title(title())), "x")
+  })
+  set(title, "B")
+  set(title, "A")
+  html <- function(name) list("d", sprintf("<title>%s</title>", name))
+  expect_identical(t$patches(), list(html("B"), html("A")))
+})

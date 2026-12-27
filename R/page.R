@@ -45,6 +45,7 @@ new_page <- function(live = TRUE, base = "") {
   page$rendering <- FALSE
 
   page$head <- character()
+  page$title <- NULL
   page$dependencies <- list()
   page$started <- FALSE
   page

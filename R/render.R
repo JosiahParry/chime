@@ -143,9 +143,19 @@ render <- function(x, ctx) {
       if (is_new && !has_id) {
         page$head <- c(page$head, html)
       }
-      # The browser needs a new tag in an open page as a patch.
-      if (page$started && (is_new || has_id)) {
-        push_op(page, list("d", html))
+      title <- regmatches(html, regexpr("<title.*?</title>", html, perl = TRUE))
+      if (page$started) {
+        # The browser needs a new tag in an open page as a patch. A title can
+        # also return to an earlier one.
+        if (is_new || has_id) {
+          push_op(page, list("d", html))
+        } else if (length(title) && !identical(title, page$title)) {
+          push_op(page, list("d", title))
+        }
+      }
+      # A browser shows the first title of a new page, and then the last patch.
+      if (length(title) && (page$started || is.null(page$title))) {
+        page$title <- title
       }
     }
     return("")
