@@ -60,91 +60,105 @@ push_op <- function(page, op) {
 
 # Run the waiting effects, then send each page its patches.
 settle <- function() {
-  failure <- flush_effects()
+  failure <- tryCatch(flush_effects(), error = function(cnd) {
+    # An interrupt stopped one effect. The ones behind it run when R is idle.
+    later::later(function() {
+      tryCatch(settle(), error = function(cnd) log_error(cnd, "an effect"))
+    })
+    as_failure(cnd)
+  })
   if (length(the$outgoing) == 0L || !is_settled()) {
     raise(failure)
     return(invisible())
   }
-  pages <- the$outgoing
-  the$outgoing <- list()
-  for (page in pages) {
-    swaps <- page$swaps
-    changed <- !vapply(
-      names(swaps),
-      function(id) identical(swaps[[id]], page$shown[[id]]),
-      NA
-    )
-    swaps <- swaps[changed]
-    page$shown[names(swaps)] <- swaps
-    ops <- c(
-      page$ops,
-      unname(Map(function(id, part) list("w", id, part), names(swaps), swaps))
-    )
-    page$ops <- list()
-    page$swaps <- list()
-
-    if (length(ops)) {
-      page$seq <- page$seq + 1
-      message <- list(page$seq, ops, page$edit)
-      text <- tryCatch(to_json(message), error = function(cnd) {
-        # Text that isn't UTF-8, such as from an old file. One page must not
-        # stop the patches of the others.
-        to_json(rapply(
-          message,
-          function(text) {
-            Encoding(text)[Encoding(text) == "bytes"] <- "unknown"
-            iconv(enc2utf8(text), "UTF-8", "UTF-8", sub = "\ufffd")
-          },
-          "character",
-          how = "replace"
-        ))
-      })
-      page$sent[[as.character(page$seq)]] <- text
-      # The largest message does not count, so one patch can have any size. chime
-      # counts unconfirmed messages, not `ws$buffered()`, because it stores them
-      # until the browser confirms them.
-      limit <- getOption("chime.max_backlog_bytes", 1e6)
-      if (!is.null(page$socket)) {
-        limit <- 10 * limit
-      }
-      sizes <- nchar(unlist(page$sent), "bytes")
-      if (sum(sizes) - max(sizes) > limit) {
-        # The browser loads the page again if it returns.
-        cli::cli_inform(c(
-          "!" = "Closed a page because its browser did not confirm its patches.",
-          i = "The option {.code chime.max_backlog_bytes} sets the limit."
-        ))
-        close_page(page)
-        next
-      }
-      if (!is.null(page$socket)) {
-        page$socket$send(text)
-      }
-    }
-
-    # Drop the handler records no event can reach any more.
-    keys <- unique(page$retired)
-    page$retired <- character()
-    for (key in keys) {
-      records <- page$handlers[[key]]
-      live <- vapply(records, function(record) record$live, NA)
-      # Nothing replaces the records after the last live one.
-      n <- max(0L, which(live))
-      records <- records[seq_len(n)]
-      waiting <- vapply(
-        seq_along(records),
-        function(i) i < n && records[[i + 1L]]$from > page$acked,
+  over <- list()
+  # An interrupt in here would lose the patches of these pages for good.
+  suspendInterrupts({
+    pages <- the$outgoing
+    the$outgoing <- list()
+    for (page in pages) {
+      swaps <- page$swaps
+      changed <- !vapply(
+        names(swaps),
+        function(id) identical(swaps[[id]], page$shown[[id]]),
         NA
       )
-      records <- records[live[seq_len(n)] | waiting]
-      if (length(records)) {
-        page$handlers[[key]] <- utils::tail(records, 5L)
-        # A replaced record waits for the browser's next message.
-        if (length(records) > 1L) page$retired <- c(page$retired, key)
-      } else {
-        utils::remhash(page$handlers, key)
+      swaps <- swaps[changed]
+      page$shown[names(swaps)] <- swaps
+      ops <- c(
+        page$ops,
+        unname(Map(function(id, part) list("w", id, part), names(swaps), swaps))
+      )
+      page$ops <- list()
+      page$swaps <- list()
+
+      if (length(ops)) {
+        page$seq <- page$seq + 1
+        message <- list(page$seq, ops, page$edit)
+        text <- tryCatch(to_json(message), error = function(cnd) {
+          # Text that isn't UTF-8, such as from an old file. One page must not
+          # stop the patches of the others.
+          to_json(rapply(
+            message,
+            function(text) {
+              Encoding(text)[Encoding(text) == "bytes"] <- "unknown"
+              iconv(enc2utf8(text), "UTF-8", "UTF-8", sub = "\ufffd")
+            },
+            "character",
+            how = "replace"
+          ))
+        })
+        page$sent[[as.character(page$seq)]] <- text
+        # The largest message does not count, so one patch can have any size. chime
+        # counts unconfirmed messages, not `ws$buffered()`, because it stores them
+        # until the browser confirms them.
+        limit <- getOption("chime.max_backlog_bytes", 1e6)
+        if (!is.null(page$socket)) {
+          limit <- 10 * limit
+        }
+        sizes <- nchar(unlist(page$sent), "bytes")
+        if (sum(sizes) - max(sizes) > limit) {
+          # The browser loads the page again if it returns.
+          cli::cli_inform(c(
+            "!" = "Closed a page because its browser did not confirm its patches.",
+            i = "The option {.code chime.max_backlog_bytes} sets the limit."
+          ))
+          over[[length(over) + 1L]] <- page
+          next
+        }
+        if (!is.null(page$socket)) {
+          page$socket$send(text)
+        }
+      }
+
+      # Drop the handler records no event can reach any more.
+      keys <- unique(page$retired)
+      page$retired <- character()
+      for (key in keys) {
+        records <- page$handlers[[key]]
+        live <- vapply(records, function(record) record$live, NA)
+        # Nothing replaces the records after the last live one.
+        n <- max(0L, which(live))
+        records <- records[seq_len(n)]
+        waiting <- vapply(
+          seq_along(records),
+          function(i) i < n && records[[i + 1L]]$from > page$acked,
+          NA
+        )
+        records <- records[live[seq_len(n)] | waiting]
+        if (length(records)) {
+          page$handlers[[key]] <- utils::tail(records, 5L)
+          # A replaced record waits for the browser's next message.
+          if (length(records) > 1L) page$retired <- c(page$retired, key)
+        } else {
+          utils::remhash(page$handlers, key)
+        }
       }
     }
+  })
+  # The user's cleanup runs here.
+  for (page in over) {
+    close_page(page)
   }
   raise(failure)
   invisible()

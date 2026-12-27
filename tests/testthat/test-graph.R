@@ -427,3 +427,56 @@ test_that("dispose() frees what an effect captured", {
   expect_gte(freed, 19)
   root$end()
 })
+
+test_that("a page shows what a handler did before an interrupt", {
+  local_log()
+  x <- signal("old")
+  page <- new_test_page(\() {
+    htmltools::tagList(
+      htmltools::tags$button(on_click = \() {
+        set(x, "new")
+        interrupt()
+      }),
+      htmltools::tags$p(x)
+    )
+  })
+  page$act("1")
+  expect_identical(page$patches(), list(list("h", "2", "new")))
+})
+
+test_that("effects that wait behind an interrupted one still run", {
+  x <- signal(0)
+  stop_now <- FALSE
+  first <- effect(\() if (x() == 1) interrupt())
+  page <- new_test_page(\() htmltools::tags$p(x))
+  try(set(x, 1), silent = TRUE)
+  expect_true(run_until(\() page$page$seq == 1, 1))
+  expect_identical(page$patches(), list(list("h", "1", "1")))
+  dispose(first)
+})
+
+test_that("an interrupt while chime sends patches loses none", {
+  x <- signal(0)
+  here <- environment()
+  pages <- lapply(1:3, \(i) new_test_page(\() htmltools::tags$p(x), here))
+  write <- to_json
+  calls <- 0
+  local_mocked_bindings(to_json = function(message) {
+    calls <<- calls + 1
+    if (calls == 2) {
+      interrupt()
+    }
+    write(message)
+  })
+  tryCatch(
+    {
+      set(x, 1)
+      # R notices the interrupt here at the latest.
+      Sys.sleep(0.01)
+    },
+    interrupt = \(cnd) NULL
+  )
+  for (page in pages) {
+    expect_identical(page$patches(), list(list("h", "1", "1")))
+  }
+})

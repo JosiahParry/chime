@@ -125,7 +125,11 @@ untrack <- function(expr) {
 # Effects and slots wait until `expr` ends, then run once. If it fails, chime keeps
 # the changes it made and raises the error.
 batch <- function(expr) {
-  value <- batch_run(capture(function() expr))
+  # Rust reports an interrupt as an error.
+  value <- tryCatch(
+    batch_run(capture(function() expr)),
+    error = as_failure
+  )
   settle()
   raise(value)
 }
