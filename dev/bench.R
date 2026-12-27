@@ -118,8 +118,8 @@ rendering <- bench::mark(
     x
   }),
   "reverse 1000 rows" = update(items, rev),
-  "render a counter component" = render_html(small_component),
-  "render a table of 1000 rows" = render_html(table_view(1000)),
+  "render a counter component" = format(view(small_component)),
+  "render a table of 1000 rows" = format(view(table_view(1000))),
   "the same table in htmltools" = as.character(table_view(1000)),
   check = FALSE,
   min_time = 1

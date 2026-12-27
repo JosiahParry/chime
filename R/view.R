@@ -65,36 +65,12 @@ new_block <- function(render) {
   Block(content = NULL, render = render)
 }
 
-#' Render a view to a string
-#'
-#' Returns the HTML of a view as it is now, without slots or event handlers.
-#'
-#' @param x A view, a tag, or a component function.
-#' @return An [htmltools::HTML()] string.
-#' @details
-#' Use this to test a component, or to write an email or a static file. A
-#' [suspense()] shows its fallback while a resource is loading.
-#' @export
-#' @examples
-#' greeting <- function(name) {
-#'   view(htmltools::tags$p("Hello, ", name))
-#' }
-#'
-#' render_html(greeting("<Ada>"))
-render_html <- function(x) {
-  root <- create_root(function() {
-    render(build(x), new_context(new_page(live = FALSE)))
-  })
-  on.exit(dispose(root))
-  htmltools::HTML(root@value)
-}
-
 method(print, View) <- function(x, ...) {
-  cat(render_html(x), "\n", sep = "")
+  cat(format(x), "\n", sep = "")
   invisible(x)
 }
 
-method(format, View) <- function(x, ...) as.character(render_html(x))
+method(format, View) <- function(x, ...) as.character(as.tags(x))
 
 method(print, Reactive) <- function(x, ...) {
   type <- sub("^.*::", "", class(x)[[1L]])
@@ -104,11 +80,14 @@ method(print, Reactive) <- function(x, ...) {
 }
 
 # Lets htmltools functions print a tag that contains views or signals.
-method(as.tags, View) <- function(x, ...) render_html(x)
-
-method(as.tags, Reactive) <- function(x, ...) render_html(x)
-
-# A function builds its content on each call. Anything else is content already.
-build <- function(x) {
-  if (is.function(x) && !is_reactive(x)) x() else x
+method(as.tags, View) <- function(x, ...) {
+  open_visit()
+  scope <- scope_create()
+  on.exit(scope_dispose(scope))
+  html <- run_in(scope, function() {
+    untrack(render(x, new_context(new_page(live = FALSE))))
+  })
+  htmltools::HTML(html)
 }
+
+method(as.tags, Reactive) <- function(x, ...) as.tags(view(x))

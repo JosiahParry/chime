@@ -8,8 +8,7 @@
 #' Use an effect to write a file, log a value, or call another service. To
 #' compute a value, use [memo()].
 #'
-#' An effect stops when the component, slot, or [create_root()] call that
-#' created it ends. Reading a [resource()] without a value ends the run early,
+#' An effect stops when the component or slot that created it ends. Reading a [resource()] without a value ends the run early,
 #' and chime runs the effect again when the value arrives.
 #'
 #' Inside a page, an error goes to the nearest [error_boundary()]. Outside one,
@@ -69,8 +68,7 @@ start_effect <- function(run, fail = as_failure) {
 
 #' Dispose of a reactive object
 #'
-#' Stops an effect, or removes a signal, a memo, a resource, an action, or
-#' everything a [create_root()] call created.
+#' Stops an effect, or removes a signal, a memo, a resource, or an action.
 #'
 #' @param x The object to dispose of.
 #' @return `NULL`, invisibly.

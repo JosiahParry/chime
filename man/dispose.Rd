@@ -13,8 +13,7 @@ dispose(x)
 \code{NULL}, invisibly.
 }
 \description{
-Stops an effect, or removes a signal, a memo, a resource, an action, or
-everything a \code{\link[=create_root]{create_root()}} call created.
+Stops an effect, or removes a signal, a memo, a resource, or an action.
 }
 \details{
 chime disposes of everything in a page when the page closes, so components

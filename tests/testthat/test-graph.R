@@ -14,10 +14,10 @@ test_that("a diamond never shows a mix of old and new values", {
   a <- memo(\() x() + 1)
   b <- memo(\() x() * 10)
   seen <- list()
-  root <- create_root(\() effect(\() seen[[length(seen) + 1]] <<- c(a(), b())))
+  root <- run_in_scope(\() effect(\() seen[[length(seen) + 1]] <<- c(a(), b())))
   set(x, 2)
   expect_identical(seen, list(c(2, 10), c(3, 20)))
-  dispose(root)
+  root$end()
 })
 
 test_that("a batch never evaluates a memo between two writes", {
@@ -121,7 +121,7 @@ test_that("peek() and untrack() do not follow", {
 test_that("cleanups run before each run and at the end", {
   x <- signal(1)
   log <- character()
-  root <- create_root(\() {
+  root <- run_in_scope(\() {
     effect(\() {
       now <- x()
       log <<- c(log, paste("open", now))
@@ -129,7 +129,7 @@ test_that("cleanups run before each run and at the end", {
     })
   })
   set(x, 2)
-  dispose(root)
+  root$end()
   set(x, 3)
   expect_identical(log, c("open 1", "close 1", "open 2", "close 2"))
 })
@@ -138,7 +138,7 @@ test_that("an effect disposes of the effects it created", {
   outer <- signal(1)
   inner <- signal(1)
   runs <- 0
-  root <- create_root(\() {
+  root <- run_in_scope(\() {
     effect(\() {
       outer()
       effect(\() {
@@ -151,7 +151,7 @@ test_that("an effect disposes of the effects it created", {
   expect_identical(runs, 2)
   set(inner, 2)
   expect_identical(runs, 3)
-  dispose(root)
+  root$end()
 })
 
 test_that("errors keep their class and message", {
@@ -207,9 +207,9 @@ test_that("an effect can write to another signal", {
 })
 
 test_that("reading a disposed value is an error", {
-  root <- create_root(\() signal(1))
-  x <- root@value
-  dispose(root)
+  root <- run_in_scope(\() signal(1))
+  x <- root$value
+  root$end()
   expect_snapshot(error = TRUE, x())
   expect_snapshot(error = TRUE, set(x, 2))
 })
@@ -232,20 +232,20 @@ test_that("a batch that fails keeps its changes and later ones run", {
 })
 
 test_that("context reaches children and shadows its parent", {
-  root <- create_root(\() {
+  root <- run_in_scope(\() {
     provide_context("a", 1)
-    inner <- create_root(\() {
+    inner <- run_in_scope(\() {
       before <- use_context("a")
       provide_context("a", NULL)
       list(before, use_context("a", "default"))
     })
-    list(inner@value, use_context("a"), use_context("b", "none"))
+    list(inner$value, use_context("a"), use_context("b", "none"))
   })
-  expect_identical(root@value, list(list(1, NULL), 1, "none"))
-  dispose(root)
+  expect_identical(root$value, list(list(1, NULL), 1, "none"))
+  root$end()
 })
 
-test_that("a disposed root frees the closures it owned", {
+test_that("a scope that ends frees the closures it owned", {
   freed <- 0
   make <- function() {
     x <- signal(1)
@@ -257,13 +257,13 @@ test_that("a disposed root frees the closures it owned", {
     })
     double()
   }
-  root <- create_root(\() {
+  root <- run_in_scope(\() {
     for (i in 1:20) {
       make()
     }
   })
   gc()
-  dispose(root)
+  root$end()
   gc()
   gc()
   expect_identical(freed, 20)
@@ -299,28 +299,28 @@ test_that("functions check their input", {
 
 test_that("a reused scope starts without the old contexts and cleanups", {
   log <- character()
-  first <- create_root(\() {
+  first <- run_in_scope(\() {
     provide_context("reused", 1)
     on_cleanup(\() log <<- c(log, "first"))
   })
-  dispose(first)
-  dispose(first)
-  second <- create_root(\() use_context("reused", "none"))
-  expect_identical(second@value, "none")
-  dispose(second)
+  first$end()
+  first$end()
+  second <- run_in_scope(\() use_context("reused", "none"))
+  expect_identical(second$value, "none")
+  second$end()
   expect_identical(log, "first")
 })
 
 test_that("two scopes never share a shell", {
-  a <- create_root(\() signal(1))
-  dispose(a)
-  b <- create_root(\() signal(2))
-  dispose(a)
-  c <- create_root(\() signal(3))
-  expect_identical(b@value(), 2)
-  dispose(b)
-  expect_identical(c@value(), 3)
-  dispose(c)
+  a <- run_in_scope(\() signal(1))
+  a$end()
+  b <- run_in_scope(\() signal(2))
+  a$end()
+  c <- run_in_scope(\() signal(3))
+  expect_identical(b$value(), 2)
+  b$end()
+  expect_identical(c$value(), 3)
+  c$end()
 })
 
 test_that("a cycle only stops the effect that causes it", {
@@ -328,7 +328,7 @@ test_that("a cycle only stops the effect that causes it", {
   seen <- NULL
   own <- signal(0)
   caught <- NULL
-  root <- create_root(\() {
+  root <- run_in_scope(\() {
     provide_context("chime_error", \(cnd) caught <<- cnd)
     effect(\() if (shared() > 0) set(own, own() + 1))
     effect(\() seen <<- shared())
@@ -336,7 +336,7 @@ test_that("a cycle only stops the effect that causes it", {
   expect_no_error(set(shared, 1))
   expect_identical(seen, 1)
   expect_match(conditionMessage(caught), "keeps changing")
-  dispose(root)
+  root$end()
 })
 
 test_that("a cycle in one page leaves the other pages current", {
@@ -414,7 +414,7 @@ test_that("`equal` can report a change made in place", {
 
 test_that("dispose() frees what an effect captured", {
   freed <- 0
-  root <- create_root(\() {
+  root <- run_in_scope(\() {
     for (i in 1:20) {
       local({
         token <- new.env()
@@ -425,5 +425,5 @@ test_that("dispose() frees what an effect captured", {
   })
   gc()
   expect_gte(freed, 19)
-  dispose(root)
+  root$end()
 })

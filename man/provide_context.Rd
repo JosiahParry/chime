@@ -52,5 +52,5 @@ app <- function() {
   toolbar()
 }
 
-render_html(app)
+view(app)
 }

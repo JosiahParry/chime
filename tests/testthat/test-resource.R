@@ -188,7 +188,7 @@ test_that("a pending read where nothing can wait is an error", {
   data <- resource(\() new_deferred()$promise)
   expect_snapshot(error = TRUE, data())
   expect_error(render_html(\() tags$p(data())), "still loading")
-  expect_error(create_root(\() data()), "still loading")
+  expect_error(run_in_scope(\() data()), "still loading")
 
   pages <- length(the$pages)
   expect_error(new_test_page(\() tags$p(data())), "still loading")
@@ -265,7 +265,7 @@ test_that("dispose() ends a resource, and its sources still work", {
 
 test_that("dispose() frees what a resource and an action captured", {
   freed <- 0
-  root <- create_root(\() {
+  root <- run_in_scope(\() {
     for (i in 1:20) {
       local({
         token <- new.env()
@@ -277,7 +277,7 @@ test_that("dispose() frees what a resource and an action captured", {
   })
   gc()
   expect_gte(freed, 19)
-  dispose(root)
+  root$end()
 })
 
 test_that("a page forgets the boundaries of removed rows", {

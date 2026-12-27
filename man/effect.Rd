@@ -19,8 +19,7 @@ Runs a function now, and again each time a value it read changes.
 Use an effect to write a file, log a value, or call another service. To
 compute a value, use \code{\link[=memo]{memo()}}.
 
-An effect stops when the component, slot, or \code{\link[=create_root]{create_root()}} call that
-created it ends. Reading a \code{\link[=resource]{resource()}} without a value ends the run early,
+An effect stops when the component or slot that created it ends. Reading a \code{\link[=resource]{resource()}} without a value ends the run early,
 and chime runs the effect again when the value arrives.
 
 Inside a page, an error goes to the nearest \code{\link[=error_boundary]{error_boundary()}}. Outside one,

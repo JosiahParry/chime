@@ -228,15 +228,14 @@ Read the closest one before you write an app: `system.file("examples", package =
 
 ```r
 test_that("the counter starts at its value", {
-  expect_match(render_html(counter(3)), "Count: 3")
+  expect_match(format(counter(3)), "Count: 3")
 })
 
 test_that("a total follows the prices", {
   prices <- signal(c(1, 2))
-  root <- create_root(\() memo(\() sum(prices())))
+  total <- memo(\() sum(prices()))
   set(prices, c(1, 2, 3))
-  expect_equal(root@value(), 6)
-  dispose(root)
+  expect_equal(total(), 6)
 })
 ```
 

@@ -44,8 +44,8 @@ Handler <- new_class(
 #'
 #' The browser sends all of these, so check them like any other request.
 #'
-#' A handler runs in a [batch()]. An error in it goes to the R console, and the
-#' page keeps working. `on_submit` always prevents the default, because the
+#' Slots wait until a handler ends, then run once. An error in a handler goes to
+#' the R console, and the page keeps working. `on_submit` always prevents the default, because the
 #' browser would leave the page.
 #' @export
 #' @examples

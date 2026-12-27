@@ -82,13 +82,11 @@ replace_function("flush_effects", \(original) {
 replace_function("open_page", \(original) {
   \(page, content) original(page, \() mark_body(TRUE, content))
 })
-replace_function("render_html", \(original) {
-  \(x) {
-    original(\() {
-      if (is.function(x) && !ns$is_reactive(x)) mark_body(TRUE, x) else x
-    })
-  }
-})
+render_html <- function(x) {
+  format(view(
+    if (is.function(x) && !ns$is_reactive(x)) mark_body(TRUE, x) else x
+  ))
+}
 
 # Two handlers of one event both receive it, and two styles stay valid CSS.
 replace_function("combine_attributes", \(original) {

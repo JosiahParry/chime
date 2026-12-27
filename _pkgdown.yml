@@ -5,10 +5,8 @@ template:
   light-switch: true
 
 home:
-  title: Reactive web pages from R
-  description: >
-    Build web pages from signals, memos, effects, and resources. Components
-    return views, and chime sends the browser only what changed.
+  title: An async reactive <br>web framework
+  description: Build full-stack apps using signals and components, <span>tailor-made for R.</span>
 
 articles:
   - title: Guides
@@ -25,7 +23,6 @@ reference:
       - set
       - memo
       - effect
-      - batch
       - peek
   - title: Views
     desc: Components return views. A function in a view is a slot.
@@ -33,7 +30,6 @@ reference:
       - view
       - show
       - prevent_default
-      - render_html
   - title: Loading and errors
     desc: Data that arrives later, and what the page shows meanwhile.
     contents:
@@ -45,7 +41,6 @@ reference:
   - title: Owners
     desc: When reactive values start and end.
     contents:
-      - create_root
       - on_cleanup
       - dispose
       - provide_context

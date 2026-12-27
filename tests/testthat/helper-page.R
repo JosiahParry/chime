@@ -1,3 +1,21 @@
+# The HTML of a tag, a view, or a component.
+render_html <- function(x) {
+  scope <- run_in_scope(\() {
+    as.tags(view(if (is.function(x) && !is_reactive(x)) x() else x))
+  })
+  scope$end()
+  scope$value
+}
+
+# Owns what `fn` creates, like a page does, until `end()`.
+run_in_scope <- function(fn) {
+  scope <- scope_create()
+  list(
+    value = run_in(scope, \() untrack(fn())),
+    end = \() scope_dispose(scope)
+  )
+}
+
 # A page without a browser. `act()` sends an event, and `patches()` returns the
 # ops sent since the last call.
 new_test_page <- function(content, env = parent.frame()) {

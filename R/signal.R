@@ -17,8 +17,7 @@
 #' itself, so chime ignores the change. Create the signal with
 #' `equal = \(old, new) FALSE` to notify its readers on every write.
 #'
-#' A signal belongs to the component, slot, or [create_root()] call that created
-#' it, and chime disposes of both together.
+#' A signal belongs to the component or slot that created it, and chime disposes of both together.
 #' A signal created at the top level of a script belongs to the R process, so
 #' every page can read and change it.
 #' @export
@@ -55,8 +54,8 @@ signal <- function(value = NULL, equal = NULL) {
 #' @details
 #' `update()` is a method for the generic in the stats package.
 #'
-#' Effects and slots that read the signal run before `set()` returns, unless a
-#' [batch()] or an event handler is running.
+#' Effects and slots that read the signal run before `set()` returns. In an
+#' event handler, they wait until the handler ends.
 #' @export
 #' @examples
 #' todos <- signal(c("wash", "dry"))
@@ -99,12 +98,9 @@ method(update, Signal) <- function(object, fn, ...) {
 #' Read without following
 #'
 #' `peek()` returns the current value of a signal, memo, resource, or action.
-#' `untrack()` does the same for every read in an expression.
 #'
 #' @param x A [signal()], [memo()], [resource()] or [action()].
-#' @param expr An expression.
-#' @return `peek()` returns the value of `x`. `untrack()` returns the value of
-#'   `expr`.
+#' @return The value of `x`.
 #' @details
 #' `peek()` returns `NULL` for a resource that is still loading.
 #' @export
@@ -115,41 +111,19 @@ method(update, Signal) <- function(object, fn, ...) {
 #' # Runs again when `count` changes, not when `step` does.
 #' total <- memo(\() count() * peek(step))
 #' total()
-#'
-#' untrack(count() + step())
 peek <- new_generic("peek", "x", function(x) S7_dispatch())
 
 method(peek, Signal) <- function(x) signal_peek(node(x))
 
 method(peek, Memo) <- function(x) raise(memo_peek(node(x)))
 
-#' @rdname peek
-#' @export
+# Reads in `expr` follow nothing.
 untrack <- function(expr) {
   raise(untrack_run(capture(function() expr)))
 }
 
-#' Change several signals at once
-#'
-#' Effects and slots wait until the expression ends, then run once.
-#'
-#' @param expr An expression.
-#' @return The value of `expr`.
-#' @details
-#' chime runs every event handler in a batch.
-#' If `expr` fails, chime keeps the changes it made and raises the error.
-#' @export
-#' @examples
-#' first <- signal("Ada")
-#' last <- signal("Lovelace")
-#' greeting <- effect(\() cat(first(), last(), "\n"))
-#'
-#' batch({
-#'   set(first, "Grace")
-#'   set(last, "Hopper")
-#' })
-#'
-#' dispose(greeting)
+# Effects and slots wait until `expr` ends, then run once. If it fails, chime keeps
+# the changes it made and raises the error.
 batch <- function(expr) {
   value <- batch_run(capture(function() expr))
   settle()

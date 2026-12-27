@@ -36,7 +36,18 @@ show <- function(when, children, fallback = NULL) {
 
   new_block(function(ctx) {
     condition <- memo(function() isTRUE(as.logical(when())))
-    render_slot(function() build(if (condition()) children else fallback), ctx)
+    render_slot(
+      function() {
+        content <- if (condition()) children else fallback
+        # A function builds its content on each call.
+        if (is.function(content) && !is_reactive(content)) {
+          content()
+        } else {
+          content
+        }
+      },
+      ctx
+    )
   })
 }
 

@@ -23,8 +23,8 @@ with the current value and stores what it returns.
 \details{
 \code{update()} is a method for the generic in the stats package.
 
-Effects and slots that read the signal run before \code{set()} returns, unless a
-\code{\link[=batch]{batch()}} or an event handler is running.
+Effects and slots that read the signal run before \code{set()} returns. In an
+event handler, they wait until the handler ends.
 }
 \examples{
 todos <- signal(c("wash", "dry"))

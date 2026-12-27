@@ -14,7 +14,7 @@ on_cleanup(fn)
 }
 \description{
 Registers a function that chime calls once, before the current effect or slot
-runs again, or when the page or the \code{\link[=create_root]{create_root()}} call ends.
+runs again, or when the page ends.
 }
 \details{
 An error in \code{fn} becomes a message, so that the other cleanups still run.

@@ -43,8 +43,3 @@ node <- function(x) attr(x, "node", exact = TRUE)
 is_reactive <- function(x) inherits(x, "chime::Reactive")
 
 Effect <- new_class("Effect", properties = list(scope = class_any))
-
-Root <- new_class(
-  "Root",
-  properties = list(value = class_any, scope = class_any)
-)

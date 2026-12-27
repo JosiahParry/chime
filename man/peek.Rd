@@ -2,25 +2,18 @@
 % Please edit documentation in R/signal.R
 \name{peek}
 \alias{peek}
-\alias{untrack}
 \title{Read without following}
 \usage{
 peek(x)
-
-untrack(expr)
 }
 \arguments{
 \item{x}{A \code{\link[=signal]{signal()}}, \code{\link[=memo]{memo()}}, \code{\link[=resource]{resource()}} or \code{\link[=action]{action()}}.}
-
-\item{expr}{An expression.}
 }
 \value{
-\code{peek()} returns the value of \code{x}. \code{untrack()} returns the value of
-\code{expr}.
+The value of \code{x}.
 }
 \description{
 \code{peek()} returns the current value of a signal, memo, resource, or action.
-\code{untrack()} does the same for every read in an expression.
 }
 \details{
 \code{peek()} returns \code{NULL} for a resource that is still loading.
@@ -32,6 +25,4 @@ step <- signal(10)
 # Runs again when `count` changes, not when `step` does.
 total <- memo(\() count() * peek(step))
 total()
-
-untrack(count() + step())
 }

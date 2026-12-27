@@ -453,8 +453,8 @@ hello <- c(
 hero <- tags$div(
   class = "hero",
   tags$div(
-    tags$h1(config$home$title),
-    tags$p(class = "lead", config$home$description),
+    tags$h1(HTML(config$home$title)),
+    tags$p(class = "lead", HTML(config$home$description)),
     tags$p(
       tags$a(
         class = "btn",
@@ -473,7 +473,17 @@ hero <- tags$div(
 )
 # The first screen replaces the title and the first paragraph.
 html <- sub("^.*?</h1>\\s*<p>.*?</p>", "", html, perl = FALSE)
-write_page("index.html", "chime", tagList(hero, HTML(html)), readme)
+body <- tagList(
+  hero,
+  tags$p(
+    # The span keeps downlit from making this a link.
+    HTML("<code><span>{chime}</span></code>"),
+    " is a simple and highly performant framework designed to simplify full",
+    " stack application development."
+  ),
+  HTML(html)
+)
+write_page("index.html", "chime", body, readme)
 
 news <- read_text("NEWS.md")
 html <- gsub("(</?h)1", "\\12", gsub("(</?h)2", "\\13", to_html(news)))

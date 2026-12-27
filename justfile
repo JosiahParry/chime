@@ -26,3 +26,7 @@ vendor:
 # Build the website in _site. dev/site/build.R says what it needs.
 site:
   Rscript dev/site/build.R
+
+# Serve the website on port 8090, and build it again after each change.
+watch:
+  Rscript dev/site/watch.R

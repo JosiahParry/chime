@@ -1,49 +1,10 @@
 #' @include effect.R
 NULL
 
-#' Own reactive objects
-#'
-#' `create_root()` runs a function and becomes the owner of every signal, memo
-#' and effect it creates. Disposing of the root disposes of all of them.
-#'
-#' @param fn Function without arguments.
-#' @return A root. Its `value` property is what `fn` returned.
-#' @details
-#' A page, a slot, and an effect are owners too, so use `create_root()` for
-#' reactive code that runs outside a page, such as a test.
-#' @export
-#' @examples
-#' count <- signal(0)
-#'
-#' root <- create_root(\() {
-#'   effect(\() cat("count is", count(), "\n"))
-#'   memo(\() count() * 2)
-#' })
-#'
-#' set(count, 4)
-#' root@value()
-#'
-#' dispose(root)
-create_root <- function(fn) {
-  check_function(fn)
-  open_visit()
-  scope <- scope_create()
-  done <- FALSE
-  on.exit(if (!done) scope_dispose(scope))
-  value <- run_in(scope, function() untrack(fn()))
-  done <- TRUE
-  Root(value = value, scope = scope)
-}
-
-method(dispose, Root) <- function(x) {
-  scope_dispose(x@scope)
-  invisible()
-}
-
 #' Run code when the owner ends
 #'
 #' Registers a function that chime calls once, before the current effect or slot
-#' runs again, or when the page or the [create_root()] call ends.
+#' runs again, or when the page ends.
 #'
 #' @param fn Function without arguments.
 #' @return `NULL`, invisibly.
@@ -109,7 +70,7 @@ on_cleanup <- function(fn) {
 #'   toolbar()
 #' }
 #'
-#' render_html(app)
+#' view(app)
 provide_context <- function(key, value) {
   check_string(key, allow_empty = FALSE)
   open_visit()
