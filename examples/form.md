@@ -15,8 +15,10 @@ library(htmltools)
 # One message for each wrong field, by name.
 find_errors <- function(name, email, guests) {
   as.list(c(
-    name = if (!nzchar(trimws(name))) "Enter your name.",
-    email = if (!grepl("^\\S+@\\S+\\.\\S+$", email)) "Enter an email address.",
+    name = if (!isTRUE(nzchar(trimws(name)))) "Enter your name.",
+    email = if (!isTRUE(grepl("^\\S+@\\S+\\.\\S+$", email))) {
+      "Enter an email address."
+    },
     guests = if (is.na(guests) || !guests %in% 1:8) "Bring 1 to 8 guests."
   ))
 }
@@ -52,8 +54,8 @@ text_field <- function(id, label, value, errors, ...) {
 }
 
 booking_form <- function() {
-  name <- signal("")
-  email <- signal("")
+  name <- signal(NULL)
+  email <- signal(NULL)
   guests <- signal(2)
   errors <- memo(\() find_errors(name(), email(), guests()))
   save <- action(save_booking)

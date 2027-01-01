@@ -69,7 +69,7 @@ An event handler.
 ``` r
 library(htmltools)
 
-query <- signal("")
+query <- signal(NULL)
 
 view(
   tags$input(type = "search", bind_value = debounce(query, 300)),

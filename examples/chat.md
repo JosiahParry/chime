@@ -23,10 +23,12 @@ post <- function(name, text) {
 }
 
 join_form <- function(name) {
-  draft <- signal("")
+  draft <- signal(NULL)
   tags$form(
     class = "flex gap-2",
-    on_submit = \() if (nzchar(trimws(draft()))) set(name, trimws(draft())),
+    on_submit = \() {
+      if (isTRUE(nzchar(trimws(draft())))) set(name, trimws(draft()))
+    },
     bc_input(
       bind_value = draft,
       placeholder = "Your name",
@@ -42,11 +44,11 @@ room <- function(name) {
   # Runs when the visitor has been away for 30 seconds.
   on_cleanup(\() update(people, \(x) x[-match(name, x)]))
 
-  draft <- signal("")
+  draft <- signal(NULL)
   send <- function() {
-    if (nzchar(trimws(draft()))) {
+    if (isTRUE(nzchar(trimws(draft())))) {
       post(name, draft())
-      set(draft, "")
+      set(draft, NULL)
     }
   }
 

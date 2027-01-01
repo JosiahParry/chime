@@ -79,11 +79,11 @@ task_card <- function(task) {
 }
 
 board <- function() {
-  draft <- signal("")
+  draft <- signal(NULL)
   add <- function() {
-    if (nzchar(trimws(draft()))) {
+    if (isTRUE(nzchar(trimws(draft())))) {
       add_task(trimws(draft()))
-      set(draft, "")
+      set(draft, NULL)
     }
   }
 

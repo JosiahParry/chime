@@ -13,17 +13,17 @@ library(basecoat)
 library(htmltools)
 
 sign_up <- function() {
-  name <- signal("")
+  name <- signal(NULL)
   plan <- signal("free")
   members <- signal(list())
-  is_valid <- memo(\() nchar(trimws(name())) >= 2)
+  is_valid <- memo(\() isTRUE(nchar(trimws(name())) >= 2))
 
   join <- function() {
     if (is_valid()) {
       update(members, \(x) {
         c(x, list(list(id = length(x) + 1, name = name(), plan = plan())))
       })
-      set(name, "")
+      set(name, NULL)
     }
   }
 

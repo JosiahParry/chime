@@ -42,16 +42,16 @@ find_cars <- function(search, sort, descending, page) {
 }
 
 car_table <- function() {
-  search <- signal("")
+  search <- signal(NULL)
   sort <- signal("car")
   descending <- signal(FALSE)
   page <- signal(1)
 
-  n <- memo(\() count_cars(search()))
+  n <- memo(\() count_cars(search() %||% ""))
   pages <- memo(\() max(1, ceiling(n() / page_size)))
   # A search can leave fewer pages than the one on screen.
   current <- memo(\() min(page(), pages()))
-  rows <- memo(\() find_cars(search(), sort(), descending(), current()))
+  rows <- memo(\() find_cars(search() %||% "", sort(), descending(), current()))
 
   sort_by <- function(column) {
     set(descending, sort() == column && !descending())

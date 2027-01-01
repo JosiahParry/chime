@@ -146,6 +146,7 @@ source(system.file("examples", "todo.R", package = "chime"))
 ## Guides
 
 - [Share state between components and visitors](https://josiahparry.github.io/chime/articles/state.html)
+- [Update pages when something happens](https://josiahparry.github.io/chime/articles/events.html)
 - [Keep the page working during slow code](https://josiahparry.github.io/chime/articles/slow-code.html)
 
 ## Limits
