@@ -68,11 +68,11 @@ search_box <- function(query) {
 }
 
 results <- function(query) {
-  tags$ul(\() lapply(grep(query(), month.name, value = TRUE), tags$li))
+  tags$ul(\() lapply(grep(query() %||% "", month.name, value = TRUE), tags$li))
 }
 
 home <- function() {
-  query <- signal("")
+  query <- signal(NULL)
   tags$main(search_box(query), results(query))
 }
 

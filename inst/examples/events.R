@@ -25,15 +25,15 @@ listen(shop, \(event) {
 })
 
 order_page <- function() {
-  item <- signal("")
+  item <- signal(NULL)
   newest <- signal(NULL)
   # One listener for this page, for what arrives while it is open.
   listen(shop, \(event) set(newest, event$data$item))
 
   send <- function() {
-    if (nzchar(trimws(item()))) {
+    if (isTRUE(nzchar(trimws(item())))) {
       place_order(trimws(item()))
-      set(item, "")
+      set(item, NULL)
     }
   }
 

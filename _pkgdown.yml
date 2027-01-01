@@ -13,6 +13,7 @@ articles:
     navbar: ~
     contents:
       - articles/state
+      - articles/events
       - articles/slow-code
 
 reference:

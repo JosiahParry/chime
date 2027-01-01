@@ -15,7 +15,7 @@ use reactive_graph::owner::{on_cleanup, Owner};
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
-    sync::{Arc, Mutex, Weak},
+    sync::{Arc, Mutex, PoisonError, Weak},
 };
 
 /// How often one effect may run in a flush before chime calls it a cycle.
@@ -46,12 +46,13 @@ struct EffectInner {
     state: Mutex<State>,
 }
 
+#[extendr]
 struct EffectNode(Weak<EffectInner>);
 
 impl EffectInner {
     /// Edit the state. No R code runs while the lock is held.
     fn with_state<T>(&self, edit: impl FnOnce(&mut State) -> T) -> T {
-        edit(&mut self.state.lock().expect("effect state"))
+        edit(&mut self.state.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     fn mark(&self, node: ReactiveNodeState) {
@@ -128,7 +129,7 @@ impl Subscriber for EffectInner {
 // The current owner keeps the effect alive. `report_cycle` returns what `run`
 // would: `NULL`, or a failure.
 #[extendr]
-fn effect_create(run: Function, report_cycle: Function) -> ExternalPtr<EffectNode> {
+fn effect_create(run: Function, report_cycle: Function) -> EffectNode {
     let id = NEXT_ID.get();
     NEXT_ID.set(id + 1);
     let effect = Arc::new_cyclic(|this| EffectInner {
@@ -147,19 +148,19 @@ fn effect_create(run: Function, report_cycle: Function) -> ExternalPtr<EffectNod
     });
     let node = EffectNode(Arc::downgrade(&effect));
     on_cleanup(move || effect.dispose());
-    ExternalPtr::new(node)
+    node
 }
 
 // Returns what the R function returned: `NULL`, or the failure it caught.
 #[extendr]
-fn effect_run(node: ExternalPtr<EffectNode>) -> Result<Robj> {
+fn effect_run(node: &EffectNode) -> Result<Robj> {
     node.0
         .upgrade()
         .map_or(Ok(Robj::null()), |effect| effect.run())
 }
 
 #[extendr]
-fn effect_dispose(node: ExternalPtr<EffectNode>) {
+fn effect_dispose(node: &EffectNode) {
     if let Some(effect) = node.0.upgrade() {
         effect.dispose();
     }

@@ -10,7 +10,7 @@ use reactive_graph::{
 use send_wrapper::SendWrapper;
 use std::{
     collections::HashMap,
-    sync::{Arc, LazyLock, Mutex},
+    sync::{Arc, LazyLock, Mutex, PoisonError},
 };
 
 /// Shells that wait for reuse. An owner keeps a reference to every child until
@@ -35,10 +35,11 @@ struct ScopeInner {
 
 /// A handle to a scope that its parent stores. R may collect the handle at any
 /// time without ending the scope.
+#[extendr]
 struct Scope(StoredValue<ScopeInner>);
 
 impl Scope {
-    fn new(parent: &Owner, home: &Shells) -> ExternalPtr<Self> {
+    fn new(parent: &Owner, home: &Shells) -> Self {
         let free = with_shells(home, Vec::pop);
         let shell = free.unwrap_or_else(|| parent.with(Owner::new));
         let scope = shell.with(|| {
@@ -49,7 +50,7 @@ impl Scope {
                 shells: Shells::default(),
             })
         });
-        ExternalPtr::new(Self(scope))
+        Self(scope)
     }
 
     fn inner(&self) -> Result<ScopeInner> {
@@ -60,7 +61,7 @@ impl Scope {
 }
 
 fn with_shells<T>(shells: &Shells, edit: impl FnOnce(&mut Vec<Owner>) -> T) -> T {
-    edit(&mut shells.lock().expect("shells"))
+    edit(&mut shells.lock().unwrap_or_else(PoisonError::into_inner))
 }
 
 /// The crate looks contexts up by Rust type, so one map stores every R key.
@@ -81,20 +82,20 @@ fn is_at_root() -> bool {
 
 // Create a scope in the root, whatever the current owner is.
 #[extendr]
-fn scope_create_top() -> ExternalPtr<Scope> {
+fn scope_create_top() -> Scope {
     Scope::new(&ROOT.0, &ROOT.1)
 }
 
 // Make a scope the current owner until scope_leave().
 #[extendr]
-fn scope_enter(scope: ExternalPtr<Scope>) -> Result<()> {
+fn scope_enter(scope: &Scope) -> Result<()> {
     scope.inner()?.owner.set();
     Ok(())
 }
 
 // Create a scope in the current owner.
 #[extendr]
-fn scope_create() -> ExternalPtr<Scope> {
+fn scope_create() -> Scope {
     match Owner::current() {
         Some(owner) if owner != ROOT.0 => Scope::new(&owner, &Shells::default()),
         _ => Scope::new(&ROOT.0, &ROOT.1),
@@ -104,18 +105,18 @@ fn scope_create() -> ExternalPtr<Scope> {
 // Create a scope in another one. Use this for scopes that come and go while
 // their parent stays.
 #[extendr]
-fn scope_open(parent: ExternalPtr<Scope>) -> Result<ExternalPtr<Scope>> {
+fn scope_open(parent: &Scope) -> Result<Scope> {
     let parent = parent.inner()?;
     Ok(Scope::new(&parent.owner, &parent.shells))
 }
 
 #[extendr]
-fn scope_run(scope: ExternalPtr<Scope>, run: Function) -> Result<Robj> {
+fn scope_run(scope: &Scope, run: Function) -> Result<Robj> {
     scope.inner()?.owner.with(|| run.call(pairlist!()))
 }
 
 #[extendr]
-fn scope_dispose(scope: ExternalPtr<Scope>) {
+fn scope_dispose(scope: &Scope) {
     if let Ok(ScopeInner { shell, home, .. }) = scope.inner() {
         shell.cleanup();
         with_shells(&home, |shells| shells.push(shell));

@@ -43,7 +43,16 @@ impl Callback {
 /// `None` when an interrupt or a full stack stopped the function.
 type Computed = Option<Value>;
 
+#[extendr]
 struct SignalNode(RwSignal<Value>);
+
+impl From<Robj> for SignalNode {
+    fn from(value: Robj) -> Self {
+        Self(RwSignal::new(Value::new(value)))
+    }
+}
+
+#[extendr]
 struct MemoNode(Memo<Computed>);
 
 const DISPOSED: &str = "This value was disposed of with the owner that created it.";
@@ -53,23 +62,23 @@ fn disposed() -> Error {
 }
 
 #[extendr]
-fn signal_create(value: Robj) -> ExternalPtr<SignalNode> {
-    ExternalPtr::new(SignalNode(RwSignal::new(Value::new(value))))
+fn signal_create(value: Robj) -> SignalNode {
+    value.into()
 }
 
 #[extendr]
-fn signal_read(node: ExternalPtr<SignalNode>) -> Result<Robj> {
+fn signal_read(node: &SignalNode) -> Result<Robj> {
     node.0.try_get().map(Value::into_robj).ok_or_else(disposed)
 }
 
 #[extendr]
-fn signal_peek(node: ExternalPtr<SignalNode>) -> Result<Robj> {
+fn signal_peek(node: &SignalNode) -> Result<Robj> {
     let value = node.0.try_get_untracked();
     value.map(Value::into_robj).ok_or_else(disposed)
 }
 
 #[extendr]
-fn signal_write(node: ExternalPtr<SignalNode>, value: Robj) -> Result<()> {
+fn signal_write(node: &SignalNode, value: Robj) -> Result<()> {
     match node.0.try_set(Value::new(value)) {
         None => Ok(()),
         Some(_) => Err(disposed()),
@@ -77,13 +86,13 @@ fn signal_write(node: ExternalPtr<SignalNode>, value: Robj) -> Result<()> {
 }
 
 #[extendr]
-fn signal_dispose(node: ExternalPtr<SignalNode>) {
+fn signal_dispose(node: &SignalNode) {
     node.0.dispose();
 }
 
 // `equal` replaces `identical()`. It receives the old and the new value.
 #[extendr]
-fn memo_create(compute: Function, equal: Option<Function>) -> ExternalPtr<MemoNode> {
+fn memo_create(compute: Function, equal: Option<Function>) -> MemoNode {
     let compute = Callback::new(compute);
     let equal = equal.map(SendWrapper::new);
     let memo = Memo::new_owning(move |previous: Option<Computed>| {
@@ -97,7 +106,7 @@ fn memo_create(compute: Function, equal: Option<Function>) -> ExternalPtr<MemoNo
         };
         (value, !same)
     });
-    ExternalPtr::new(MemoNode(memo))
+    MemoNode(memo)
 }
 
 fn computed(node: &MemoNode, value: Option<Computed>) -> Result<Robj> {
@@ -115,17 +124,17 @@ fn computed(node: &MemoNode, value: Option<Computed>) -> Result<Robj> {
 }
 
 #[extendr]
-fn memo_read(node: ExternalPtr<MemoNode>) -> Result<Robj> {
-    computed(&node, node.0.try_get())
+fn memo_read(node: &MemoNode) -> Result<Robj> {
+    computed(node, node.0.try_get())
 }
 
 #[extendr]
-fn memo_peek(node: ExternalPtr<MemoNode>) -> Result<Robj> {
-    computed(&node, node.0.try_get_untracked())
+fn memo_peek(node: &MemoNode) -> Result<Robj> {
+    computed(node, node.0.try_get_untracked())
 }
 
 #[extendr]
-fn memo_dispose(node: ExternalPtr<MemoNode>) {
+fn memo_dispose(node: &MemoNode) {
     node.0.dispose();
 }
 

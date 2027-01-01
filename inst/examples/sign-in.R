@@ -70,10 +70,10 @@ user_menu <- function() {
 
 board <- function(req) {
   user <- provide_context("user", current_user(req))
-  draft <- signal("")
+  draft <- signal(NULL)
   post <- function() {
     update(notices, \(all) c(all, list(paste0(user$name, ": ", draft()))))
-    set(draft, "")
+    set(draft, NULL)
   }
 
   view(

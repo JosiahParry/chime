@@ -37,16 +37,16 @@ todo_app <- function() {
     list(id = 2, text = "Write a component", done = FALSE)
   ))
   next_id <- 3
-  draft <- signal("")
+  draft <- signal(NULL)
   filter <- signal("all")
 
   add <- function() {
-    if (nzchar(trimws(draft()))) {
+    if (isTRUE(nzchar(trimws(draft())))) {
       update(todos, \(x) {
         c(x, list(list(id = next_id, text = draft(), done = FALSE)))
       })
       next_id <<- next_id + 1
-      set(draft, "")
+      set(draft, NULL)
     }
   }
   toggle <- function(id) {
@@ -85,7 +85,7 @@ todo_app <- function() {
           placeholder = "What is next?",
           `aria-label` = "New todo"
         ),
-        tags$button(disabled = \() !nzchar(trimws(draft())), "Add")
+        tags$button(disabled = \() !isTRUE(nzchar(trimws(draft()))), "Add")
       ),
       tags$select(
         bind_value = filter,
